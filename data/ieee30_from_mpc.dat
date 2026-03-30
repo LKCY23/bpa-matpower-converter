@@ -1,0 +1,81 @@
+(POWERFLOW,CASEID=30,PROJECT=30_CONVERTED)
+/MVA_BASE=100.0\
+/RPT_SORT=ZONE\
+/NEW_BASE,FILE=30.BSE\
+
+.节点数据
+BS    BUS001      135.0 01      0.0PL      0.0QL      0.0PS      0.0QS     80.0PM     23.5PG    150.0QH    -20.0QL  1.000VH 0.000VL
+BQ    BUS002      135.0 01     21.7PL     12.7QL      0.0PS      0.0QS     80.0PM     61.0PG     60.0QH    -20.0QL  1.000VH 0.000VL
+B     BUS003      135.0 01      2.4PL      1.2QL      0.0PS      0.0QS    0.0PM   0.0PG    0.0QH   0.0QL 1.000VH 0.000VL
+B     BUS004      135.0 01      7.6PL      1.6QL      0.0PS      0.0QS    0.0PM   0.0PG    0.0QH   0.0QL 1.000VH 0.000VL
+B     BUS005      135.0 01      0.0PL      0.0QL      0.0PS      0.2QS    0.0PM   0.0PG    0.0QH   0.0QL 1.000VH 0.000VL
+B     BUS006      135.0 01      0.0PL      0.0QL      0.0PS      0.0QS    0.0PM   0.0PG    0.0QH   0.0QL 1.000VH 0.000VL
+B     BUS007      135.0 01     22.8PL     10.9QL      0.0PS      0.0QS    0.0PM   0.0PG    0.0QH   0.0QL 1.000VH 0.000VL
+B     BUS008      135.0 01     30.0PL     30.0QL      0.0PS      0.0QS    0.0PM   0.0PG    0.0QH   0.0QL 1.000VH 0.000VL
+B     BUS009      135.0 01      0.0PL      0.0QL      0.0PS      0.0QS    0.0PM   0.0PG    0.0QH   0.0QL 1.000VH 0.000VL
+B     BUS010      135.0 01      5.8PL      2.0QL      0.0PS      0.0QS    0.0PM   0.0PG    0.0QH   0.0QL 1.000VH 0.000VL
+B     BUS011      135.0 01      0.0PL      0.0QL      0.0PS      0.0QS    0.0PM   0.0PG    0.0QH   0.0QL 1.000VH 0.000VL
+B     BUS012      135.0 01     11.2PL      7.5QL      0.0PS      0.0QS    0.0PM   0.0PG    0.0QH   0.0QL 1.000VH 0.000VL
+BQ    BUS013      135.0 01      0.0PL      0.0QL      0.0PS      0.0QS     40.0PM     37.0PG     44.7QH    -15.0QL  1.000VH 0.000VL
+B     BUS014      135.0 01      6.2PL      1.6QL      0.0PS      0.0QS    0.0PM   0.0PG    0.0QH   0.0QL 1.000VH 0.000VL
+B     BUS015      135.0 01      8.2PL      2.5QL      0.0PS      0.0QS    0.0PM   0.0PG    0.0QH   0.0QL 1.000VH 0.000VL
+B     BUS016      135.0 01      3.5PL      1.8QL      0.0PS      0.0QS    0.0PM   0.0PG    0.0QH   0.0QL 1.000VH 0.000VL
+B     BUS017      135.0 01      9.0PL      5.8QL      0.0PS      0.0QS    0.0PM   0.0PG    0.0QH   0.0QL 1.000VH 0.000VL
+B     BUS018      135.0 01      3.2PL      0.9QL      0.0PS      0.0QS    0.0PM   0.0PG    0.0QH   0.0QL 1.000VH 0.000VL
+B     BUS019      135.0 01      9.5PL      3.4QL      0.0PS      0.0QS    0.0PM   0.0PG    0.0QH   0.0QL 1.000VH 0.000VL
+B     BUS020      135.0 01      2.2PL      0.7QL      0.0PS      0.0QS    0.0PM   0.0PG    0.0QH   0.0QL 1.000VH 0.000VL
+B     BUS021      135.0 01     17.5PL     11.2QL      0.0PS      0.0QS    0.0PM   0.0PG    0.0QH   0.0QL 1.000VH 0.000VL
+BQ    BUS022      135.0 01      0.0PL      0.0QL      0.0PS      0.0QS     50.0PM     21.6PG     62.5QH    -15.0QL  1.000VH 0.000VL
+BQ    BUS023      135.0 01      3.2PL      1.6QL      0.0PS      0.0QS     30.0PM     19.2PG     40.0QH    -10.0QL  1.000VH 0.000VL
+B     BUS024      135.0 01      8.7PL      6.7QL      0.0PS      0.0QS    0.0PM   0.0PG    0.0QH   0.0QL 1.000VH 0.000VL
+B     BUS025      135.0 01      0.0PL      0.0QL      0.0PS      0.0QS    0.0PM   0.0PG    0.0QH   0.0QL 1.000VH 0.000VL
+B     BUS026      135.0 01      3.5PL      2.3QL      0.0PS      0.0QS    0.0PM   0.0PG    0.0QH   0.0QL 1.000VH 0.000VL
+BQ    BUS027      135.0 01      0.0PL      0.0QL      0.0PS      0.0QS     55.0PM     26.9PG     48.7QH    -15.0QL  1.000VH 0.000VL
+B     BUS028      135.0 01      0.0PL      0.0QL      0.0PS      0.0QS    0.0PM   0.0PG    0.0QH   0.0QL 1.000VH 0.000VL
+B     BUS029      135.0 01      2.4PL      0.9QL      0.0PS      0.0QS    0.0PM   0.0PG    0.0QH   0.0QL 1.000VH 0.000VL
+B     BUS030      135.0 01     10.6PL      1.9QL      0.0PS      0.0QS    0.0PM   0.0PG    0.0QH   0.0QL 1.000VH 0.000VL
+
+.支路数据
+L     0 BUS002      135.0   0    0 AMP 0 C 0.020000 R 0.060000 X 0.00000 G 0.015000 B     0.0 MI                0 T     0 B     0IN
+L     0 BUS003      135.0   0    0 AMP 0 C 0.050000 R 0.190000 X 0.00000 G 0.010000 B     0.0 MI                0 T     0 B     0IN
+L     0 BUS004      135.0   0    0 AMP 0 C 0.060000 R 0.170000 X 0.00000 G 0.010000 B     0.0 MI                0 T     0 B     0IN
+L     0 BUS004      135.0   0    0 AMP 0 C 0.010000 R 0.040000 X 0.00000 G 0.000000 B     0.0 MI                0 T     0 B     0IN
+L     0 BUS005      135.0   0    0 AMP 0 C 0.050000 R 0.200000 X 0.00000 G 0.010000 B     0.0 MI                0 T     0 B     0IN
+L     0 BUS006      135.0   0    0 AMP 0 C 0.060000 R 0.180000 X 0.00000 G 0.010000 B     0.0 MI                0 T     0 B     0IN
+L     0 BUS006      135.0   0    0 AMP 0 C 0.010000 R 0.040000 X 0.00000 G 0.000000 B     0.0 MI                0 T     0 B     0IN
+L     0 BUS007      135.0   0    0 AMP 0 C 0.050000 R 0.120000 X 0.00000 G 0.005000 B     0.0 MI                0 T     0 B     0IN
+L     0 BUS007      135.0   0    0 AMP 0 C 0.030000 R 0.080000 X 0.00000 G 0.005000 B     0.0 MI                0 T     0 B     0IN
+L     0 BUS008      135.0   0    0 AMP 0 C 0.010000 R 0.040000 X 0.00000 G 0.000000 B     0.0 MI                0 T     0 B     0IN
+L     0 BUS009      135.0   0    0 AMP 0 C 0.000000 R 0.210000 X 0.00000 G 0.000000 B     0.0 MI                0 T     0 B     0IN
+L     0 BUS010      135.0   0    0 AMP 0 C 0.000000 R 0.560000 X 0.00000 G 0.000000 B     0.0 MI                0 T     0 B     0IN
+L     0 BUS011      135.0   0    0 AMP 0 C 0.000000 R 0.210000 X 0.00000 G 0.000000 B     0.0 MI                0 T     0 B     0IN
+L     0 BUS010      135.0   0    0 AMP 0 C 0.000000 R 0.110000 X 0.00000 G 0.000000 B     0.0 MI                0 T     0 B     0IN
+L     0 BUS012      135.0   0    0 AMP 0 C 0.000000 R 0.260000 X 0.00000 G 0.000000 B     0.0 MI                0 T     0 B     0IN
+L     0 BUS013      135.0   0    0 AMP 0 C 0.000000 R 0.140000 X 0.00000 G 0.000000 B     0.0 MI                0 T     0 B     0IN
+L     0 BUS014      135.0   0    0 AMP 0 C 0.120000 R 0.260000 X 0.00000 G 0.000000 B     0.0 MI                0 T     0 B     0IN
+L     0 BUS015      135.0   0    0 AMP 0 C 0.070000 R 0.130000 X 0.00000 G 0.000000 B     0.0 MI                0 T     0 B     0IN
+L     0 BUS016      135.0   0    0 AMP 0 C 0.090000 R 0.200000 X 0.00000 G 0.000000 B     0.0 MI                0 T     0 B     0IN
+L     0 BUS015      135.0   0    0 AMP 0 C 0.220000 R 0.200000 X 0.00000 G 0.000000 B     0.0 MI                0 T     0 B     0IN
+L     0 BUS017      135.0   0    0 AMP 0 C 0.080000 R 0.190000 X 0.00000 G 0.000000 B     0.0 MI                0 T     0 B     0IN
+L     0 BUS018      135.0   0    0 AMP 0 C 0.110000 R 0.220000 X 0.00000 G 0.000000 B     0.0 MI                0 T     0 B     0IN
+L     0 BUS019      135.0   0    0 AMP 0 C 0.060000 R 0.130000 X 0.00000 G 0.000000 B     0.0 MI                0 T     0 B     0IN
+L     0 BUS020      135.0   0    0 AMP 0 C 0.030000 R 0.070000 X 0.00000 G 0.000000 B     0.0 MI                0 T     0 B     0IN
+L     0 BUS020      135.0   0    0 AMP 0 C 0.090000 R 0.210000 X 0.00000 G 0.000000 B     0.0 MI                0 T     0 B     0IN
+L     0 BUS017      135.0   0    0 AMP 0 C 0.030000 R 0.080000 X 0.00000 G 0.000000 B     0.0 MI                0 T     0 B     0IN
+L     0 BUS021      135.0   0    0 AMP 0 C 0.030000 R 0.070000 X 0.00000 G 0.000000 B     0.0 MI                0 T     0 B     0IN
+L     0 BUS022      135.0   0    0 AMP 0 C 0.070000 R 0.150000 X 0.00000 G 0.000000 B     0.0 MI                0 T     0 B     0IN
+L     0 BUS022      135.0   0    0 AMP 0 C 0.010000 R 0.020000 X 0.00000 G 0.000000 B     0.0 MI                0 T     0 B     0IN
+L     0 BUS023      135.0   0    0 AMP 0 C 0.100000 R 0.200000 X 0.00000 G 0.000000 B     0.0 MI                0 T     0 B     0IN
+L     0 BUS024      135.0   0    0 AMP 0 C 0.120000 R 0.180000 X 0.00000 G 0.000000 B     0.0 MI                0 T     0 B     0IN
+L     0 BUS024      135.0   0    0 AMP 0 C 0.130000 R 0.270000 X 0.00000 G 0.000000 B     0.0 MI                0 T     0 B     0IN
+L     0 BUS025      135.0   0    0 AMP 0 C 0.190000 R 0.330000 X 0.00000 G 0.000000 B     0.0 MI                0 T     0 B     0IN
+L     0 BUS026      135.0   0    0 AMP 0 C 0.250000 R 0.380000 X 0.00000 G 0.000000 B     0.0 MI                0 T     0 B     0IN
+L     0 BUS027      135.0   0    0 AMP 0 C 0.110000 R 0.210000 X 0.00000 G 0.000000 B     0.0 MI                0 T     0 B     0IN
+L     0 BUS027      135.0   0    0 AMP 0 C 0.000000 R 0.400000 X 0.00000 G 0.000000 B     0.0 MI                0 T     0 B     0IN
+L     0 BUS029      135.0   0    0 AMP 0 C 0.220000 R 0.420000 X 0.00000 G 0.000000 B     0.0 MI                0 T     0 B     0IN
+L     0 BUS030      135.0   0    0 AMP 0 C 0.320000 R 0.600000 X 0.00000 G 0.000000 B     0.0 MI                0 T     0 B     0IN
+L     0 BUS030      135.0   0    0 AMP 0 C 0.240000 R 0.450000 X 0.00000 G 0.000000 B     0.0 MI                0 T     0 B     0IN
+L     0 BUS028      135.0   0    0 AMP 0 C 0.060000 R 0.200000 X 0.00000 G 0.010000 B     0.0 MI                0 T     0 B     0IN
+L     0 BUS028      135.0   0    0 AMP 0 C 0.020000 R 0.060000 X 0.00000 G 0.005000 B     0.0 MI                0 T     0 B     0IN
+
+(END)

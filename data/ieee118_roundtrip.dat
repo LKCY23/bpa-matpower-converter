@@ -1,0 +1,314 @@
+(POWERFLOW,CASEID=118,PROJECT=118_CONVERTED)
+/MVA_BASE=100.0\
+/RPT_SORT=ZONE\
+/NEW_BASE,FILE=118.BSE\
+
+.节点数据
+BQ    Riversde138.0151.0 27.0          100.0   15.0 -5.0  0.95    
+B     Pokagon 138.0120.0 9.0                              
+B     HickryCk138.0139.0 10.0                              
+BQ    NwCarlsl138.0139.0 12.0          100.0   300.0 -300.0  1.00    
+B     Olive   138.01                               
+BQ    Kankakee138.0152.0 22.0          100.0   50.0 -13.0  0.99    
+B     JacksnRd138.0119.0 2.0                              
+BQ    Olive   345.0128.0           100.0   300.0 -300.0  1.01    
+B     Bequine 345.01                               
+BQ    Breed   345.01           550.0 450.0  200.0 -147.0  1.05    
+B     SouthBnd138.0170.0 23.0                              
+BQ    TwinBrch138.0147.0 10.0          185.0 85.0  120.0 -35.0  0.99    
+B     Concord 138.0134.0 16.0                              
+B     GoshenJt138.0114.0 1.0                              
+BQ    FtWayne 138.0190.0 30.0          100.0   30.0 -10.0  0.97    
+B     N. E.   138.0125.0 10.0                              
+B     Sorenson138.0111.0 3.0                              
+BQ    McKinley138.0160.0 34.0          100.0   50.0 -16.0  0.97    
+BQ    Lincoln 138.0145.0 25.0          100.0   24.0 -8.0  0.96    
+B     Adams   138.0118.0 3.0                              
+B     Jay     138.0114.0 8.0                              
+B     Randolph138.0110.0 5.0                              
+B     CollCrnr138.017.0 3.0                              
+BQ    Trenton 138.0113.0           100.0   300.0 -300.0  0.99    
+BQ    TannrsCk138.01           320.0 220.0  140.0 -47.0  1.05    
+BQ    TannrsCk345.01           414.0 314.0  1000.0 -1000.0  1.01    
+BQ    Madison 138.0171.0 13.0          100.0   300.0 -300.0  0.97    
+B     Mullin  138.0117.0 7.0                              
+B     Grant   138.0124.0 4.0                              
+B     Sorenson345.01                               
+BQ    DeerCrk 138.0143.0 27.0          107.0 7.0  300.0 -300.0  0.97    
+BQ    Delaware138.0159.0 23.0          100.0   42.0 -14.0  0.96    
+B     Haviland138.0123.0 9.0                              
+BQ    Rockhill138.0159.0 26.0          100.0   24.0 -8.0  0.98    
+B     WestLima138.0133.0 9.0                              
+BQ    Sterling138.0131.0 17.0          100.0   24.0 -8.0  0.98    
+B     EastLima138.01                               
+B     EastLima345.01                               
+B     NwLibrty138.0127.0 11.0                              
+BQ    West End138.0166.0 23.0          100.0   300.0 -300.0  0.97    
+B     S.Tiffin138.0137.0 10.0                              
+BQ    Howard  138.0196.0 23.0          100.0   300.0 -300.0  0.98    
+B     S.Kenton138.0118.0 7.0                              
+B     WMVernon138.0116.0 8.0                              
+B     N.Newark138.0153.0 22.0                              
+BQ    W.Lancst138.0128.0 10.0          119.0 19.0  100.0 -100.0  1.00    
+B     Crooksvl138.0134.0                               
+B     Zanesvll138.0120.0 11.0                              
+BQ    Philo   138.0187.0 30.0          304.0 204.0  210.0 -85.0  1.02    
+B     WCambrdg138.0117.0 4.0                              
+B     Newcmrst138.0117.0 8.0                              
+B     SCoshoct138.0118.0 5.0                              
+B     Wooster 138.0123.0 11.0                              
+BQ    Torrey  138.01113.0 32.0          148.0 48.0  300.0 -300.0  0.95    
+BQ    Wagenhls138.0163.0 22.0          100.0   23.0 -8.0  0.95    
+BQ    Sunnysde138.0184.0 18.0          100.0   15.0 -8.0  0.95    
+B     WNwPhil1138.0112.0 3.0                              
+B     WNwPhil2138.0112.0 3.0                              
+BQ    Tidd    138.01277.0 113.0          255.0 155.0  180.0 -60.0  0.98    
+B     SWKammer138.0178.0 3.0                              
+BQ    W.Kammer138.01           260.0 160.0  300.0 -100.0  0.99    
+BQ    Natrium 138.0177.0 14.0          100.0   20.0 -20.0  1.00    
+B     Tidd    345.01                               
+B     Kammer  345.01                               
+BQ    Muskngum345.01           491.0 391.0  200.0 -67.0  1.00    
+BQ    Muskngum138.0139.0 18.0          492.0 392.0  200.0 -67.0  1.05    
+B     Summerfl138.0128.0 7.0                              
+B     Sporn   345.01                               
+BS    Sporn   138.01                   805.2 516.4  300.0 -300.0  1.03  
+BQ    Portsmth138.0166.0 20.0          100.0   32.0 -10.0  0.98    
+B     NPortsmt138.01                               
+BQ    Hillsbro138.0112.0           100.0   100.0 -100.0  0.98    
+BQ    Sargents138.016.0           100.0   100.0 -100.0  0.99    
+BQ    Bellefnt138.0168.0 27.0          100.0   9.0 -6.0  0.96    
+B     SthPoint138.0147.0 11.0                              
+BQ    Darrah  138.0168.0 36.0          100.0   23.0 -8.0  0.94    
+BQ    Turner  138.0161.0 28.0          100.0   70.0 -20.0  1.01    
+B     Chemical138.0171.0 26.0                              
+B     CapitlHl138.0139.0 32.0                              
+BQ    CabinCrk138.01130.0 26.0          577.0 477.0  280.0 -165.0  1.04    
+B     Kanawha 345.01                               
+B     Logan   138.0154.0 27.0                              
+B     Sprigg  138.0120.0 10.0                              
+B     BetsyLne138.0111.0 7.0                              
+BQ    BeaverCk138.0124.0 15.0          100.0   23.0 -8.0  0.98    
+B     Hazard  138.0121.0 10.0                              
+BQ    Pinevlle161.01           104.0 4.0  1000.0 -100.0  1.01    
+B     Fremont 138.0148.0 10.0                              
+BQ    ClinchRv138.01           707.0 607.0  300.0 -210.0  1.00    
+BQ    Holston 138.01163.0 42.0          100.0   300.0 -300.0  0.98    
+BQ    HolstonT138.0110.0           100.0   100.0 -100.0  0.98    
+BQ    Saltvlle138.0165.0 10.0          100.0   9.0 -3.0  0.99    
+B     Tazewell138.0112.0 7.0                              
+B     Switchbk138.0130.0 16.0                              
+B     Caldwell138.0142.0 31.0                              
+B     Baileysv138.0138.0 15.0                              
+B     Sundial 138.0115.0 9.0                              
+B     Bradley 138.0134.0 8.0                              
+BQ    Hinton  138.0142.0           100.0   100.0 -100.0  1.01    
+BQ    Glen Lyn138.0137.0 18.0          352.0 252.0  155.0 -50.0  1.02    
+B     Wythe   138.0122.0 15.0                              
+B     Smythe  138.015.0 3.0                              
+BQ    Claytor 138.0123.0 16.0          140.0 40.0  40.0 -15.0  1.01    
+BQ    Hancock 138.0138.0 25.0          100.0   23.0 -8.0  0.97    
+BQ    Roanoke 138.0131.0 26.0          100.0   23.0 -8.0  0.96    
+B     Cloverdl138.0143.0 16.0                              
+BQ    Reusens 138.0150.0 12.0          100.0   200.0 -200.0  0.95    
+B     Blaine  138.012.0 1.0                              
+B     Franklin138.018.0 3.0                              
+BQ    Fieldale138.0139.0 30.0          100.0   23.0 -8.0  0.97    
+BQ    DanRiver138.01           136.0 36.0  1000.0 -100.0  0.98    
+BQ    Danville138.0168.0 13.0          100.0   1000.0 -100.0  0.97    
+BQ    Deer Crk138.016.0           100.0   200.0 -100.0  0.99    
+B     WMedford138.018.0 3.0                              
+B     Medford 138.0122.0 7.0                              
+BQ    KygerCrk138.01184.0           100.0   1000.0 -1000.0  1.00    
+B     Corey   138.0120.0 8.0                              
+B     WHuntngd138.0133.0 15.0                              
+
+.支路数据
+L     Riversde138. Pokagon 138.0      0.0303  0.0999          0.0127
+L     Riversde138. HickryCk138.0      0.0129  0.0424          0.0054
+L     NwCarlsl138. Olive   138.0      0.0018  0.0080          0.0010
+L     HickryCk138. Olive   138.0      0.0241  0.1080          0.0142
+L     Olive   138. Kankakee138.0      0.0119  0.0540          0.0071
+L     Kankakee138. JacksnRd138.0      0.0046  0.0208          0.0027
+L     Olive   345. Bequine 345.0      0.0024  0.0305          0.5810
+T     Olive   345. Olive   138.0      0.0000  0.0267          345.   138.
+L     Bequine 345. Breed   345.0      0.0026  0.0322          0.6150
+L     NwCarlsl138. SouthBnd138.0      0.0209  0.0688          0.0087
+L     Olive   138. SouthBnd138.0      0.0203  0.0682          0.0087
+L     SouthBnd138. TwinBrch138.0      0.0060  0.0196          0.0025
+L     Pokagon 138. TwinBrch138.0      0.0187  0.0616          0.0079
+L     HickryCk138. TwinBrch138.0      0.0484  0.1600          0.0203
+L     JacksnRd138. TwinBrch138.0      0.0086  0.0340          0.0044
+L     SouthBnd138. Concord 138.0      0.0222  0.0731          0.0094
+L     TwinBrch138. GoshenJt138.0      0.0215  0.0707          0.0091
+L     Concord 138. FtWayne 138.0      0.0744  0.2444          0.0313
+L     GoshenJt138. FtWayne 138.0      0.0595  0.1950          0.0251
+L     TwinBrch138. N. E.   138.0      0.0212  0.0834          0.0107
+L     FtWayne 138. Sorenson138.0      0.0132  0.0437          0.0222
+L     N. E.   138. Sorenson138.0      0.0454  0.1801          0.0233
+L     Sorenson138. McKinley138.0      0.0123  0.0505          0.0065
+L     McKinley138. Lincoln 138.0      0.0112  0.0493          0.0057
+L     Lincoln 138. Adams   138.0      0.0252  0.1170          0.0149
+L     FtWayne 138. Lincoln 138.0      0.0120  0.0394          0.0050
+L     Adams   138. Jay     138.0      0.0183  0.0849          0.0108
+L     Jay     138. Randolph138.0      0.0209  0.0970          0.0123
+L     Randolph138. CollCrnr138.0      0.0342  0.1590          0.0202
+L     CollCrnr138. Trenton 138.0      0.0135  0.0492          0.0249
+L     CollCrnr138. TannrsCk138.0      0.0156  0.0800          0.0432
+T     TannrsCk345. TannrsCk138.0      0.0000  0.0382          345.   138.
+L     TannrsCk138. Madison 138.0      0.0318  0.1630          0.0882
+L     Madison 138. Mullin  138.0      0.0191  0.0855          0.0108
+L     Mullin  138. Grant   138.0      0.0237  0.0943          0.0119
+T     Sorenson345. Sorenson138.0      0.0000  0.0388          345.   138.
+L     Olive   345. Sorenson345.0      0.0043  0.0504          0.2570
+L     TannrsCk345. Sorenson345.0      0.0080  0.0860          0.4540
+L     Sorenson138. DeerCrk 138.0      0.0474  0.1563          0.0199
+L     Grant   138. DeerCrk 138.0      0.0108  0.0331          0.0042
+L     CollCrnr138. Delaware138.0      0.0317  0.1153          0.0587
+L     DeerCrk 138. Delaware138.0      0.0298  0.0985          0.0126
+L     Madison 138. Delaware138.0      0.0229  0.0755          0.0096
+L     FtWayne 138. Haviland138.0      0.0380  0.1244          0.0160
+L     Lincoln 138. Rockhill138.0      0.0752  0.2470          0.0316
+L     WestLima138. Sterling138.0      0.0022  0.0102          0.0013
+L     WestLima138. EastLima138.0      0.0110  0.0497          0.0066
+L     Haviland138. EastLima138.0      0.0415  0.1420          0.0183
+L     Rockhill138. Sterling138.0      0.0087  0.0268          0.0028
+L     Rockhill138. EastLima138.0      0.0026  0.0094          0.0049
+T     EastLima345. EastLima138.0      0.0000  0.0375          345.   138.
+L     EastLima138. NwLibrty138.0      0.0321  0.1060          0.0135
+L     EastLima138. West End138.0      0.0593  0.1680          0.0210
+L     Sorenson345. EastLima345.0      0.0046  0.0540          0.2110
+L     NwLibrty138. West End138.0      0.0184  0.0605          0.0078
+L     West End138. S.Tiffin138.0      0.0145  0.0487          0.0061
+L     West End138. Howard  138.0      0.0555  0.1830          0.0233
+L     S.Tiffin138. Howard  138.0      0.0410  0.1350          0.0172
+L     S.Kenton138. WMVernon138.0      0.0608  0.2454          0.0303
+L     Rockhill138. S.Kenton138.0      0.0413  0.1681          0.0211
+L     WMVernon138. N.Newark138.0      0.0224  0.0901          0.0112
+L     N.Newark138. W.Lancst138.0      0.0400  0.1356          0.0166
+L     W.Lancst138. Crooksvl138.0      0.0380  0.1270          0.0158
+L     W.Lancst138. Zanesvll138.0      0.0601  0.1890          0.0236
+L     Crooksvl138. Philo   138.0      0.0191  0.0625          0.0080
+L     Howard  138. Philo   138.0      0.0715  0.3230          0.0430
+L     Howard  138. Philo   138.0      0.0715  0.3230          0.0430
+L     N.Newark138. Philo   138.0      0.0684  0.1860          0.0222
+L     Zanesvll138. Philo   138.0      0.0179  0.0505          0.0063
+L     Philo   138. WCambrdg138.0      0.0267  0.0752          0.0094
+L     Philo   138. Newcmrst138.0      0.0486  0.1370          0.0171
+L     Newcmrst138. SCoshoct138.0      0.0203  0.0588          0.0070
+L     SCoshoct138. Wooster 138.0      0.0405  0.1635          0.0203
+L     Wooster 138. Torrey  138.0      0.0263  0.1220          0.0155
+L     Philo   138. Torrey  138.0      0.0730  0.2890          0.0369
+L     Philo   138. Torrey  138.0      0.0869  0.2910          0.0365
+L     Torrey  138. Wagenhls138.0      0.0169  0.0707          0.0101
+L     Torrey  138. Sunnysde138.0      0.0027  0.0095          0.0037
+L     Wagenhls138. Sunnysde138.0      0.0049  0.0151          0.0019
+L     Sunnysde138. WNwPhil1138.0      0.0343  0.0966          0.0121
+L     WCambrdg138. WNwPhil1138.0      0.0474  0.1340          0.0166
+L     Sunnysde138. WNwPhil2138.0      0.0343  0.0966          0.0121
+L     Newcmrst138. WNwPhil2138.0      0.0255  0.0719          0.0089
+L     Torrey  138. Tidd    138.0      0.0503  0.2293          0.0299
+L     Sunnysde138. Tidd    138.0      0.0825  0.2510          0.0284
+L     Sunnysde138. Tidd    138.0      0.0803  0.2390          0.0268
+L     Wagenhls138. Tidd    138.0      0.0474  0.2158          0.0282
+L     Tidd    138. SWKammer138.0      0.0317  0.1450          0.0188
+L     Tidd    138. W.Kammer138.0      0.0328  0.1500          0.0194
+L     SWKammer138. W.Kammer138.0      0.0026  0.0135          0.0073
+L     SWKammer138. Natrium 138.0      0.0123  0.0561          0.0073
+L     W.Kammer138. Natrium 138.0      0.0082  0.0376          0.0049
+T     Tidd    345. Tidd    138.0      0.0000  0.0386          345.   138.
+L     Tidd    345. Kammer  345.0      0.0017  0.0200          0.1080
+T     Kammer  345. W.Kammer138.0      0.0000  0.0268          345.   138.
+L     EastLima345. Muskngum345.0      0.0090  0.0986          0.5230
+L     Kammer  345. Muskngum345.0      0.0027  0.0302          0.1900
+L     Philo   138. Muskngum138.0      0.0180  0.0919          0.0124
+L     Philo   138. Muskngum138.0      0.0180  0.0919          0.0124
+L     Natrium 138. Muskngum138.0      0.0482  0.2180          0.0289
+L     Natrium 138. Summerfl138.0      0.0258  0.1170          0.0155
+T     Muskngum345. Muskngum138.0      0.0000  0.0370          345.   138.
+L     Muskngum138. Summerfl138.0      0.0224  0.1015          0.0134
+L     Muskngum345. Sporn   345.0      0.0014  0.0160          0.3190
+L     Crooksvl138. Sporn   138.0      0.0844  0.2778          0.0355
+L     Philo   138. Sporn   138.0      0.0985  0.3240          0.0414
+T     Sporn   345. Sporn   138.0      0.0000  0.0370          345.   138.
+L     Sporn   138. Portsmth138.0      0.0300  0.1270          0.0610
+L     Trenton 138. Portsmth138.0      0.0022  0.4115          0.0510
+L     Portsmth138. NPortsmt138.0      0.0088  0.0355          0.0044
+L     Trenton 138. Hillsbro138.0      0.0488  0.1960          0.0244
+L     NPortsmt138. Hillsbro138.0      0.0446  0.1800          0.0222
+L     NPortsmt138. Sargents138.0      0.0087  0.0454          0.0059
+L     Portsmth138. Bellefnt138.0      0.0401  0.1323          0.0168
+L     Portsmth138. SthPoint138.0      0.0428  0.1410          0.0180
+L     Sporn   138. SthPoint138.0      0.0405  0.1220          0.0620
+L     Bellefnt138. SthPoint138.0      0.0123  0.0406          0.0052
+L     Darrah  138. Turner  138.0      0.0444  0.1480          0.0184
+L     Sporn   138. Turner  138.0      0.0309  0.1010          0.0519
+L     SthPoint138. Turner  138.0      0.0601  0.1999          0.0249
+L     Turner  138. Chemical138.0      0.0038  0.0124          0.0063
+L     Chemical138. CapitlHl138.0      0.0055  0.0244          0.0032
+L     Turner  138. CabinCrk138.0      0.0170  0.0485          0.0236
+L     Turner  138. CabinCrk138.0      0.0294  0.1050          0.0114
+L     CapitlHl138. CabinCrk138.0      0.0156  0.0704          0.0094
+L     Sporn   345. Kanawha 345.0      0.0018  0.0202          0.4040
+T     Kanawha 345. CabinCrk138.0      0.0000  0.0370          345.   138.
+L     Turner  138. Logan   138.0      0.0298  0.0853          0.0409
+L     Logan   138. Sprigg  138.0      0.0112  0.0367          0.0190
+L     Sprigg  138. BetsyLne138.0      0.0625  0.1320          0.0129
+L     Sprigg  138. BeaverCk138.0      0.0430  0.1480          0.0174
+L     BetsyLne138. BeaverCk138.0      0.0302  0.0641          0.0062
+L     BeaverCk138. Hazard  138.0      0.0350  0.1230          0.0138
+T     Hazard  138. Pinevlle161.0      0.0283  0.2074          138.   161.
+L     BeaverCk138. Fremont 138.0      0.0200  0.1020          0.0138
+L     BeaverCk138. ClinchRv138.0      0.0239  0.1730          0.0235
+L     Fremont 138. ClinchRv138.0      0.0139  0.0712          0.0097
+L     ClinchRv138. Holston 138.0      0.0518  0.1880          0.0264
+L     ClinchRv138. Holston 138.0      0.0238  0.0997          0.0530
+L     Holston 138. HolstonT138.0      0.0254  0.0836          0.0107
+L     ClinchRv138. Saltvlle138.0      0.0099  0.0505          0.0274
+L     ClinchRv138. Saltvlle138.0      0.0393  0.1581          0.0207
+L     HolstonT138. Saltvlle138.0      0.0387  0.1272          0.0163
+L     Saltvlle138. Tazewell138.0      0.0258  0.0848          0.0109
+L     Saltvlle138. Switchbk138.0      0.0481  0.1580          0.0203
+L     Tazewell138. Switchbk138.0      0.0223  0.0732          0.0094
+L     Switchbk138. Caldwell138.0      0.0132  0.0434          0.0056
+L     CabinCrk138. Baileysv138.0      0.0356  0.1820          0.0247
+L     Logan   138. Baileysv138.0      0.0162  0.0530          0.0272
+L     Switchbk138. Baileysv138.0      0.0269  0.0869          0.0115
+L     CabinCrk138. Sundial 138.0      0.0183  0.0934          0.0127
+L     CabinCrk138. Bradley 138.0      0.0238  0.1080          0.0143
+L     CabinCrk138. Hinton  138.0      0.0454  0.2060          0.0273
+L     Saltvlle138. Glen Lyn138.0      0.0648  0.2950          0.0236
+L     Switchbk138. Glen Lyn138.0      0.0178  0.0580          0.0302
+L     Caldwell138. Baileysv138.0      0.0171  0.0547          0.0074
+L     Baileysv138. Sundial 138.0      0.0173  0.0885          0.0120
+L     Bradley 138. Glen Lyn138.0      0.0397  0.1790          0.0238
+L     Hinton  138. Glen Lyn138.0      0.0180  0.0813          0.0108
+L     Glen Lyn138. Wythe   138.0      0.0277  0.1262          0.0164
+L     Saltvlle138. Smythe  138.0      0.0123  0.0559          0.0073
+L     Wythe   138. Smythe  138.0      0.0246  0.1120          0.0147
+L     Glen Lyn138. Claytor 138.0      0.0160  0.0525          0.0268
+L     Glen Lyn138. Hancock 138.0      0.0451  0.2040          0.0271
+L     Claytor 138. Hancock 138.0      0.0466  0.1584          0.0204
+L     Claytor 138. Roanoke 138.0      0.0535  0.1625          0.0204
+L     Glen Lyn138. Cloverdl138.0      0.0605  0.2290          0.0310
+L     Hancock 138. Roanoke 138.0      0.0099  0.0378          0.0049
+L     Roanoke 138. Cloverdl138.0      0.0140  0.0547          0.0072
+L     Roanoke 138. Reusens 138.0      0.0530  0.1830          0.0236
+L     Roanoke 138. Blaine  138.0      0.0261  0.0703          0.0092
+L     Cloverdl138. Reusens 138.0      0.0530  0.1830          0.0236
+L     Blaine  138. Franklin138.0      0.0105  0.0288          0.0038
+L     Claytor 138. Fieldale138.0      0.0391  0.1813          0.0231
+L     Franklin138. Fieldale138.0      0.0278  0.0762          0.0101
+L     Fieldale138. DanRiver138.0      0.0220  0.0755          0.0100
+L     Fieldale138. Danville138.0      0.0247  0.0640          0.0310
+L     Sorenson138. Deer Crk138.0      0.0091  0.0301          0.0038
+L     Delaware138. Deer Crk138.0      0.0615  0.2030          0.0259
+L     Delaware138. WMedford138.0      0.0135  0.0612          0.0081
+L     Madison 138. Medford 138.0      0.0164  0.0741          0.0099
+L     WMedford138. Medford 138.0      0.0023  0.0104          0.0014
+T     Sporn   345. KygerCrk138.0      0.0003  0.0040          345.   138.
+L     TwinBrch138. Corey   138.0      0.0329  0.1400          0.0179
+L     SthPoint138. WHuntngd138.0      0.0145  0.0481          0.0060
+L     Darrah  138. WHuntngd138.0      0.0164  0.0544          0.0068
+
+(END)
