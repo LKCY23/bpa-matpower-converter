@@ -126,6 +126,10 @@ def convert(filepath: str, base_mva: Optional[float] = None,
                 branches=parser.branches,
                 bus_names=parser.bus_names,
             )
+            mpc.dc_lines = list(parser.dc_lines)
+            mpc.r_cards = list(parser.r_cards)
+            mpc.line_plus_cards = list(parser.line_plus_cards)
+            mpc.dc_bus_cards = list(parser.dc_bus_cards)
         else:
             mpc = parser.parse_all(lines)
 

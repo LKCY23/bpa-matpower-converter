@@ -119,6 +119,37 @@ class Branch:
 
 
 @dataclass
+class DCLine:
+    """MATPOWER dcline data."""
+    fbus: int
+    tbus: int
+    br_status: int = 1
+    Pf: float = 0.0
+    Pt: float = 0.0
+    Qf: float = 0.0
+    Qt: float = 0.0
+    Vf: float = 1.0
+    Vt: float = 1.0
+    Pmin: float = 0.0
+    Pmax: float = 0.0
+    QminF: float = -9999.0
+    QmaxF: float = 9999.0
+    QminT: float = -9999.0
+    QmaxT: float = 9999.0
+    Loss0: float = 0.0
+    Loss1: float = 0.0
+    name: str = ""
+
+    def to_array(self) -> np.ndarray:
+        return np.array([
+            self.fbus, self.tbus, self.br_status, self.Pf, self.Pt,
+            self.Qf, self.Qt, self.Vf, self.Vt, self.Pmin, self.Pmax,
+            self.QminF, self.QmaxF, self.QminT, self.QmaxT, self.Loss0,
+            self.Loss1
+        ])
+
+
+@dataclass
 class MATPOWERCase:
     """MATPOWER Case数据结构"""
 
@@ -128,6 +159,7 @@ class MATPOWERCase:
     buses: List[Bus] = field(default_factory=list)
     generators: List[Generator] = field(default_factory=list)
     branches: List[Branch] = field(default_factory=list)
+    dclines: List[DCLine] = field(default_factory=list)
     bus_names: List[str] = field(default_factory=list)
     gencost: Optional[np.ndarray] = None
 
@@ -165,6 +197,12 @@ class MATPOWERCase:
             return np.array([]).reshape(0, 13)
         return np.array([br.to_array() for br in self.branches])
 
+    def get_dcline_matrix(self) -> np.ndarray:
+        """Get dcline matrix."""
+        if not self.dclines:
+            return np.array([]).reshape(0, 17)
+        return np.array([dc.to_array() for dc in self.dclines])
+
     def get_slack_bus(self) -> Optional[Bus]:
         """获取平衡节点"""
         for bus in self.buses:
@@ -190,6 +228,7 @@ class MATPOWERCase:
             "bus_count": self.bus_count,
             "gen_count": self.gen_count,
             "branch_count": self.branch_count,
+            "dcline_count": len(self.dclines),
             "slack_bus": slack.name if slack else "None",
             "pv_buses": len(self.get_pv_buses()),
             "pq_buses": len(self.get_pq_buses()),

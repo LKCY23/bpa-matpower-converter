@@ -16,6 +16,74 @@ from dataclasses import dataclass
 from ..models.mpc import Bus, Generator, Branch, MATPOWERCase
 
 
+@dataclass
+class DcLineCard:
+    from_name: str
+    from_kv: float
+    to_name: str
+    to_kv: float
+    circuit: str
+    scheduled_power_mw: float
+    raw_line: str
+    current_rating_amps: float = 0.0
+    line_resistance_ohm: float = 0.0
+    line_inductance_mh: float = 0.0
+    line_capacitance_uf: float = 0.0
+    control_mode: str = ""
+    control_power_mw: float = 0.0
+    dc_voltage_kv: float = 0.0
+    rectifier_angle_deg: float = 0.0
+    inverter_angle_deg: float = 0.0
+    miles: float = 0.0
+
+
+@dataclass
+class RCard:
+    from_name: str
+    from_kv: float
+    circuit: str
+    to_name: str
+    to_kv: float
+    aux_name: str
+    aux_kv: float
+    values: List[float]
+    raw_line: str
+    max_tap_kv: float = 0.0
+    min_tap_kv: float = 0.0
+    num_taps: int = 0
+    primary_value: float = 0.0
+    secondary_value: float = 0.0
+
+
+@dataclass
+class LinePlusCard:
+    from_name: str
+    from_kv: float
+    to_name: str
+    to_kv: float
+    circuit: str
+    from_mvar: float = 0.0
+    to_mvar: float = 0.0
+    raw_line: str = ""
+
+
+@dataclass
+class DcBusCard:
+    bus_name: str
+    bus_kv: float
+    zone: str
+    values: List[float]
+    associated_bus_name: str
+    associated_bus_kv: float
+    raw_line: str
+    bridge_count: int = 0
+    smoothing_reactor_mh: float = 0.0
+    rectifier_oper_min_deg: float = 0.0
+    inverter_oper_stop_deg: float = 0.0
+    valve_drop_volts: float = 0.0
+    bridge_current_rating_amps: float = 0.0
+
+
 class CardParser:
     """BPA卡片解析器"""
 
@@ -35,12 +103,18 @@ class CardParser:
         self.generators: List[Generator] = []
         self.branches: List[Branch] = []
         self.bus_names: List[str] = []
+        self.bus_zone_codes: Dict[int, str] = {}
+        self.dc_lines: List[DcLineCard] = []
+        self.r_cards: List[RCard] = []
+        self.line_plus_cards: List[LinePlusCard] = []
+        self.dc_bus_cards: List[DcBusCard] = []
 
         # P卡修改系数
         self.pl_factor = 1.0
         self.ql_factor = 1.0
         self.pg_factor = 1.0
         self.qg_factor = 1.0
+        self.modify_zone_code: Optional[str] = None
 
     def parse_all(self, lines: List[str]) -> MATPOWERCase:
         """解析所有行
@@ -73,12 +147,16 @@ class CardParser:
             card_type = self._identify_card_type(line)
             if card_type == 'L':
                 self._parse_line_card(line)
+            elif card_type == 'L+':
+                self._parse_line_plus_card(line)
             elif card_type == 'T':
                 self._parse_transformer_card(line)
             elif card_type == 'E':
                 self._parse_shunt_card(line)
             elif card_type == 'LD':
                 self._parse_dc_line_card(line)
+            elif card_type == 'R':
+                self._parse_r_card(line)
 
         # 第三遍：解析+卡（追加卡：+A, +I, +Z等）
         for line in processed_lines:
@@ -93,13 +171,20 @@ class CardParser:
                 self._parse_modify_card(line)
                 self._apply_modifications()
 
-        return MATPOWERCase(
+        self._normalize_bus_types()
+
+        mpc = MATPOWERCase(
             baseMVA=self.base_mva,
             buses=self.buses,
             generators=self.generators,
             branches=self.branches,
             bus_names=self.bus_names,
         )
+        mpc.dc_lines = list(self.dc_lines)
+        mpc.r_cards = list(self.r_cards)
+        mpc.line_plus_cards = list(self.line_plus_cards)
+        mpc.dc_bus_cards = list(self.dc_bus_cards)
+        return mpc
 
     def _extract_bus_number(self, bus_name: str) -> Optional[int]:
         """从节点名提取原始节点编号
@@ -146,6 +231,8 @@ class CardParser:
             # L是线路卡，LD是直流线路卡
             if second == 'D':
                 return 'LD'
+            if second == '+':
+                return 'L+'
             return 'L'
         if first == 'T':
             return 'T'
@@ -181,7 +268,7 @@ class CardParser:
         位置 58-61: 电压值 VM (p.u.)
         位置 62-65: 相角/最小电压
         """
-        if len(line) < 20:
+        if len(self._line_bytes(line)) < 20:
             return None
 
         try:
@@ -189,11 +276,10 @@ class CardParser:
             bus_type = self.BUS_TYPE_MAP.get(card_type, 1)
 
             # 节点标识符（7-18，共12字符，包含名称和电压等级）
-            bus_id_full = line[6:18] if len(line) >= 18 else line[6:]
-            bus_id_full = bus_id_full.strip()
+            bus_id_full = self._slice_text(line, 6, 18)
 
             # 节点名称（前8字符）
-            bus_name = line[6:14].strip() if len(line) >= 14 else line[6:].strip()
+            bus_name = self._slice_text(line, 6, 14)
 
             # 电压等级 (15-18)
             base_kv = self._safe_float(line, 14, 18, 110.0)
@@ -206,6 +292,61 @@ class CardParser:
             # 建立节点映射
             bus_id = f"{bus_name}_{base_kv}"
             self.bus_map[bus_id] = bus_num
+
+            if card_type in ('BD', 'BM'):
+                tail = line[20:]
+                tokens = re.findall(r'[A-Za-z0-9_=\-]+|[-+]?\d*\.?\d+', tail)
+                associated_bus_name = ""
+                associated_bus_kv = 0.0
+                values: List[float] = []
+                for token in tokens:
+                    numeric_token = token[1:] if token.startswith('.') and len(token) > 1 else token
+                    try:
+                        values.append(float(numeric_token))
+                    except ValueError:
+                        associated_bus_name = token
+                if associated_bus_name and values:
+                    associated_bus_kv = values[-1]
+                    values = values[:-1]
+                parsed_name, parsed_kv = self._parse_ascii_tail_bus(tail)
+                if parsed_name:
+                    associated_bus_name = parsed_name
+                if parsed_kv:
+                    associated_bus_kv = parsed_kv
+
+                self.dc_bus_cards.append(
+                    DcBusCard(
+                        bus_name=bus_name,
+                        bus_kv=base_kv,
+                        zone=self._slice_text(line, 18, 20),
+                        values=values,
+                        associated_bus_name=associated_bus_name,
+                        associated_bus_kv=associated_bus_kv,
+                        raw_line=line,
+                        bridge_count=int(self._safe_float(line, 23, 25, 0.0)),
+                        smoothing_reactor_mh=self._safe_float(line, 25, 30, 0.0),
+                        rectifier_oper_min_deg=self._safe_float(line, 30, 35, 0.0),
+                        inverter_oper_stop_deg=self._safe_float(line, 35, 40, 0.0),
+                        valve_drop_volts=self._safe_float(line, 40, 45, 0.0),
+                        bridge_current_rating_amps=self._safe_float(line, 45, 50, 0.0),
+                    )
+                )
+                bus = Bus(
+                    bus_i=bus_num,
+                    type=bus_type,
+                    Pd=0.0,
+                    Qd=0.0,
+                    Gs=0.0,
+                    Bs=0.0,
+                    Vm=1.0,
+                    Va=0.0,
+                    baseKV=base_kv,
+                    name=bus_name,
+                )
+                self.buses.append(bus)
+                self.bus_names.append(bus_name)
+                self.bus_zone_codes[bus_num] = self._slice_text(line, 18, 20)
+                return bus
 
             # 负荷数据（根据卡片类型区分处理）
             pd = 0.0
@@ -256,7 +397,7 @@ class CardParser:
 
             # 电压值 (58-61)，需要检查是否为空
             vm = 1.0
-            vm_str = line[57:61].strip() if len(line) >= 61 else ""
+            vm_str = self._slice_text(line, 57, 61)
             if vm_str:
                 try:
                     vm = float(vm_str)
@@ -265,11 +406,18 @@ class CardParser:
                         vm = vm / 1000
                 except ValueError:
                     vm = 1.0
+            if vm <= 0:
+                vm = 1.0
 
             # 相角（仅平衡节点）
             va = 0.0
             if bus_type == 3 and len(line) >= 65:
                 va = self._safe_float(line, 61, 65, 0.0)
+
+            pd = self._safe_float(line, 20, 25, 0.0)
+            qd = self._safe_float(line, 25, 30, 0.0)
+            gs = self._safe_float(line, 30, 34, 0.0)
+            bs = self._safe_float(line, 34, 38, 0.0)
 
             # 创建节点
             bus = Bus(
@@ -287,6 +435,7 @@ class CardParser:
 
             self.buses.append(bus)
             self.bus_names.append(bus_name)
+            self.bus_zone_codes[bus_num] = self._slice_text(line, 18, 20)
 
             # PV节点和平衡节点创建发电机
             if bus_type in (2, 3):
@@ -297,6 +446,45 @@ class CardParser:
         except Exception as e:
             print(f"解析节点卡错误: {e}\n行: {line[:50]}")
             return None
+
+    def _normalize_bus_types(self) -> None:
+        gen_buses = {gen.bus for gen in self.generators}
+        for bus in self.buses:
+            if bus.type == 2 and bus.bus_i not in gen_buses:
+                bus.type = 1
+
+    @staticmethod
+    def _parse_ascii_tail_bus(fragment: str) -> tuple[str, float]:
+        match = re.search(r'([A-Za-z0-9_=\-]+?)\s*(\d{3,4}\.?)\s*$', fragment)
+        if not match:
+            return "", 0.0
+        name = match.group(1).strip()
+        kv_str = match.group(2).strip().rstrip('.')
+        try:
+            kv = float(kv_str)
+        except ValueError:
+            kv = 0.0
+        return name, kv
+
+    @staticmethod
+    def _parse_compact_fixed_value(text: str) -> float:
+        text = text.strip()
+        if not text:
+            return 0.0
+        if "." in text:
+            try:
+                return float(text)
+            except ValueError:
+                return 0.0
+        digits = re.sub(r"[^0-9]", "", text)
+        if not digits:
+            return 0.0
+        try:
+            if len(digits) <= 5:
+                return float(digits) / 100.0
+            return float(digits) / 10000.0
+        except ValueError:
+            return 0.0
 
     def _create_generator(self, line: str, bus_num: int, vm: float, card_type: str) -> None:
         """创建发电机记录"""
@@ -309,9 +497,9 @@ class CardParser:
         # 只有当有发电机数据时才创建记录
         # 参考实现检查: QMAX, PMAX, 或 QMIN 非空
         has_gen_data = (
-            line[47:52].strip() or  # QMAX
-            line[38:42].strip() or  # PMAX
-            line[52:57].strip()     # QMIN
+            self._slice_text(line, 47, 52) or  # QMAX
+            self._slice_text(line, 38, 42) or  # PMAX
+            self._slice_text(line, 52, 57)     # QMIN
         )
 
         if has_gen_data:
@@ -335,19 +523,19 @@ class CardParser:
         """
         解析线路卡（L卡）
         """
-        if len(line) < 35:
+        if len(self._line_bytes(line)) < 35:
             return None
 
         try:
             # 节点1标识符 (7-18)
-            bus1_id = line[6:18].strip()
-            bus1_name = line[6:14].strip()
+            bus1_id = self._slice_text(line, 6, 18)
+            bus1_name = self._slice_text(line, 6, 14)
             base1 = self._safe_float(line, 14, 18, 110.0)
             bus1_key = f"{bus1_name}_{base1}"
 
             # 节点2标识符 (20-31)
-            bus2_id = line[19:31].strip()
-            bus2_name = line[19:27].strip()
+            bus2_id = self._slice_text(line, 19, 31)
+            bus2_name = self._slice_text(line, 19, 27)
             base2 = self._safe_float(line, 27, 31, 110.0)
             bus2_key = f"{bus2_name}_{base2}"
 
@@ -378,7 +566,7 @@ class CardParser:
             b = b * 2
 
             # 支路标识
-            circuit_id = line[31:32].strip() if len(line) > 31 else ""
+            circuit_id = self._slice_text(line, 31, 32)
 
             branch = Branch(
                 fbus=fbus,
@@ -399,21 +587,41 @@ class CardParser:
 
     # ==================== 变压器卡解析 ====================
 
+    def _parse_line_plus_card(self, line: str) -> None:
+        if len(self._line_bytes(line)) < 35:
+            return
+
+        try:
+            self.line_plus_cards.append(
+                LinePlusCard(
+                    from_name=self._slice_text(line, 6, 14),
+                    from_kv=self._safe_float(line, 14, 18, 0.0),
+                    to_name=self._slice_text(line, 19, 27),
+                    to_kv=self._safe_float(line, 27, 31, 0.0),
+                    circuit=self._slice_text(line, 31, 32),
+                    from_mvar=self._safe_float(line, 33, 38, 0.0),
+                    to_mvar=self._safe_float(line, 43, 48, 0.0),
+                    raw_line=line,
+                )
+            )
+        except Exception:
+            pass
+
     def _parse_transformer_card(self, line: str) -> Optional[Branch]:
         """
         解析变压器卡（T卡）
         """
-        if len(line) < 35:
+        if len(self._line_bytes(line)) < 35:
             return None
 
         try:
             # 节点1
-            bus1_name = line[6:14].strip()
+            bus1_name = self._slice_text(line, 6, 14)
             base1 = self._safe_float(line, 14, 18, 110.0)
             bus1_key = f"{bus1_name}_{base1}"
 
             # 节点2
-            bus2_name = line[19:27].strip()
+            bus2_name = self._slice_text(line, 19, 27)
             base2 = self._safe_float(line, 27, 31, 110.0)
             bus2_key = f"{bus2_name}_{base2}"
 
@@ -448,7 +656,11 @@ class CardParser:
                 if 0 < tap2 < 2 and base2 > 10:
                     tap2 = tap2 * base2  # 标幺值转kV
 
-                if base1 > 0 and base2 > 0:
+                if abs(tap1) >= 1000:
+                    tap1 = tap1 / 100.0
+                if abs(tap2) >= 1000:
+                    tap2 = tap2 / 100.0
+                if base1 > 0 and base2 > 0 and tap1 > 0 and tap2 > 0:
                     ratio = (tap1 / base1) / (tap2 / base2)
                     if abs(ratio - 1.0) < 0.001:
                         ratio = 0.0
@@ -491,12 +703,12 @@ class CardParser:
 
         这里采用方案2，将E卡值累加到节点的Gs/Bs上。
         """
-        if len(line) < 35:
+        if len(self._line_bytes(line)) < 35:
             return None
 
         try:
             # 节点标识符
-            bus1_name = line[6:14].strip()
+            bus1_name = self._slice_text(line, 6, 14)
             base1 = self._safe_float(line, 14, 18, 110.0)
             bus1_key = f"{bus1_name}_{base1}"
 
@@ -551,19 +763,19 @@ class CardParser:
         LD NF TSQ_POS 209.1GNG_POS 198.  1800 22.16  R900.  500. 15. 18. 960
         表示：TSQ_POS -> GNG_POS，输送功率1800MW
         """
-        if len(line) < 40:
+        if len(self._line_bytes(line)) < 40:
             return
 
         try:
             # 送端节点名 (位置6-14)
-            f_name = line[6:14].strip()
+            f_name = self._slice_text(line, 6, 14)
             # 送端电压 (位置14-18)
             f_kv = self._safe_float(line, 14, 18, 110.0)
             # 回路号 (位置18)
-            circuit = line[18] if len(line) > 18 else '0'
+            circuit = self._slice_text(line, 18, 19) or '0'
 
             # 受端节点名 (位置19-27)
-            t_name = line[19:27].strip()
+            t_name = self._slice_text(line, 19, 27)
             # 受端电压 (位置27-31)
             t_kv = self._safe_float(line, 27, 31, 110.0)
 
@@ -586,7 +798,7 @@ class CardParser:
             # 注意：BPA格式中数值可能粘连，如 "300012.15" 表示 3000MW 和 12.15
             # 功率值通常是3-5位整数
             import re
-            params = line[31:]
+            params = self._line_bytes(line, min_len=31)[31:].decode('gbk', errors='replace')
 
             # 尝试匹配功率值
             # 首先尝试匹配有空格分隔的数值
@@ -611,11 +823,103 @@ class CardParser:
                     else:
                         return
 
+            current_rating_amps = 0.0
+            line_resistance_ohm = 0.0
+            line_inductance_mh = 0.0
+            line_capacitance_uf = 0.0
+            control_mode = ""
+            control_power_mw = 0.0
+            dc_voltage_kv = 0.0
+            rectifier_angle_deg = 0.0
+            inverter_angle_deg = 0.0
+            miles = 0.0
+
+            control_match = re.search(r'([RI])\s*([0-9]+\.?[0-9]*)', params)
+            before_control = params[:control_match.start()] if control_match else params
+            trailing_numbers = re.findall(r'[0-9]+\.?[0-9]*', before_control)
+            if trailing_numbers:
+                if len(trailing_numbers) >= 2:
+                    line_resistance_ohm = float(trailing_numbers[1])
+                else:
+                    token = trailing_numbers[0]
+                    if len(token) > 4:
+                        line_resistance_ohm = float(token[4:])
+
+            if control_match:
+                control_mode = control_match.group(1)
+                control_power_mw = float(control_match.group(2))
+                after_control = params[control_match.end():]
+                after_numbers = re.findall(r'[0-9]+\.?[0-9]*', after_control)
+                if after_numbers:
+                    dc_voltage_kv = float(after_numbers[0])
+                if len(after_numbers) >= 2:
+                    rectifier_angle_deg = float(after_numbers[1])
+                if len(after_numbers) >= 3:
+                    inverter_angle_deg = float(after_numbers[2])
+
             # 直流线路功率平衡处理
             # 送端：注入功率到电网（增加发电出力）
             # 受端：从电网吸收功率（增加负荷）
 
+            raw = self._line_bytes(line, min_len=80)
+            fixed_current_rating = self._safe_float(line, 33, 37, 0.0)
+            if fixed_current_rating > 0:
+                current_rating_amps = fixed_current_rating
+            fixed_power = self._safe_float(line, 33, 37, 0.0)
+            if fixed_power > 0:
+                power_mw = fixed_power
+            fixed_r = self._safe_float(line, 37, 43, 0.0)
+            if fixed_r > 0:
+                line_resistance_ohm = fixed_r
+            fixed_l = self._safe_float(line, 43, 49, 0.0)
+            if fixed_l > 0:
+                line_inductance_mh = fixed_l
+            fixed_c = self._safe_float(line, 49, 55, 0.0)
+            if fixed_c > 0:
+                line_capacitance_uf = fixed_c
+            fixed_mode = raw[55:56].decode('gbk', errors='replace').strip()
+            if fixed_mode in ('R', 'I'):
+                control_mode = fixed_mode
+            fixed_control_power = self._safe_float(line, 56, 61, 0.0)
+            if fixed_control_power > 0:
+                control_power_mw = fixed_control_power
+            fixed_dc_voltage = self._safe_float(line, 61, 65, 0.0)
+            if fixed_dc_voltage > 0:
+                dc_voltage_kv = fixed_dc_voltage
+            fixed_rectifier_angle = self._safe_float(line, 67, 70, 0.0)
+            if fixed_rectifier_angle > 0:
+                rectifier_angle_deg = fixed_rectifier_angle
+            fixed_inverter_angle = self._safe_float(line, 71, 74, 0.0)
+            if fixed_inverter_angle > 0:
+                inverter_angle_deg = fixed_inverter_angle
+            fixed_miles = self._safe_float(line, 74, 78, 0.0)
+            if fixed_miles > 0:
+                miles = fixed_miles
+
             loss_factor = 0.97  # 直流线路效率约97%
+            self.dc_lines.append(
+                DcLineCard(
+                    from_name=f_name,
+                    from_kv=f_kv,
+                    to_name=t_name,
+                    to_kv=t_kv,
+                    circuit=circuit,
+                    scheduled_power_mw=power_mw,
+                    current_rating_amps=current_rating_amps,
+                    line_resistance_ohm=line_resistance_ohm,
+                    line_inductance_mh=line_inductance_mh,
+                    line_capacitance_uf=line_capacitance_uf,
+                    control_mode=control_mode,
+                    control_power_mw=control_power_mw,
+                    dc_voltage_kv=dc_voltage_kv,
+                    rectifier_angle_deg=rectifier_angle_deg,
+                    inverter_angle_deg=inverter_angle_deg,
+                    miles=miles,
+                    raw_line=line,
+                )
+            )
+            return
+
             power_received = power_mw * loss_factor
 
             # 送端处理：增加发电出力
@@ -685,6 +989,46 @@ class CardParser:
 
     # ==================== 辅助方法 ====================
 
+    def _parse_r_card(self, line: str) -> None:
+        if len(self._line_bytes(line)) < 20:
+            return
+
+        try:
+            from_name = self._slice_text(line, 6, 14)
+            from_kv = self._safe_float(line, 14, 18, 0.0)
+            circuit = self._slice_text(line, 18, 19)
+            to_name = self._slice_text(line, 19, 27)
+            to_kv = self._safe_float(line, 27, 31, 0.0)
+            aux_name = self._slice_text(line, 33, 41)
+            aux_kv = self._safe_float(line, 41, 45, 0.0)
+            raw = self._line_bytes(line, min_len=60)
+            max_tap_kv = self._parse_compact_fixed_value(raw[45:50].decode('gbk', errors='replace'))
+            min_tap_kv = self._parse_compact_fixed_value(raw[50:55].decode('gbk', errors='replace'))
+            num_taps_text = raw[55:57].decode('gbk', errors='replace').strip()
+            num_taps = int(num_taps_text) if num_taps_text.isdigit() else 0
+            values = self._extract_numbers(self._slice_text(line, 45, None))
+
+            self.r_cards.append(
+                RCard(
+                    from_name=from_name,
+                    from_kv=from_kv,
+                    circuit=circuit,
+                    to_name=to_name,
+                    to_kv=to_kv,
+                    aux_name=aux_name,
+                    aux_kv=aux_kv,
+                    values=values,
+                    raw_line=line,
+                    max_tap_kv=max_tap_kv,
+                    min_tap_kv=min_tap_kv,
+                    num_taps=num_taps,
+                    primary_value=max_tap_kv,
+                    secondary_value=min_tap_kv,
+                )
+            )
+        except Exception:
+            pass
+
     def _find_bus_by_id(self, bus_id: str) -> Optional[int]:
         """通过完整ID或名称查找节点编号"""
         # 直接匹配
@@ -710,11 +1054,11 @@ class CardParser:
         +     BUS30   33. *I3.18 0.57 3.180.57
         表示追加负荷，数据可能重复写两遍
         """
-        if len(line) < 25:
+        if len(self._line_bytes(line)) < 25:
             return
 
         try:
-            bus_name = line[6:14].strip()
+            bus_name = self._slice_text(line, 6, 14)
             base_kv = self._safe_float(line, 14, 18, 110.0)
             bus_key = f"{bus_name}_{base_kv}"
 
@@ -733,10 +1077,10 @@ class CardParser:
                 return
 
             # 检查*I标记（位置18-19）
-            if len(line) > 19 and line[18:20] == '*I':
+            if self._slice_text(line, 18, 20) == '*I':
                 # +I卡格式：*I后是数据
                 # 数据格式可能是 P1 Q1 P2 Q2（重复两遍）
-                data = line[20:]
+                data = self._line_bytes(line, min_len=20)[20:].decode('gbk', errors='replace')
                 nums = self._extract_numbers(data)
 
                 # +I卡数据通常重复两遍：P Q P Q
@@ -786,7 +1130,7 @@ class CardParser:
 
     def _parse_modify_card(self, line: str) -> None:
         """解析P卡"""
-        if len(line) < 15:
+        if len(self._line_bytes(line)) < 15:
             return
 
         try:
@@ -801,26 +1145,54 @@ class CardParser:
                 self.ql_factor = ql
                 self.pg_factor = pg
                 self.qg_factor = qg
+                self.modify_zone_code = None
+            elif card_type == 'PZ':
+                self.pl_factor = pl
+                self.ql_factor = ql
+                self.pg_factor = pg
+                self.qg_factor = qg
+                self.modify_zone_code = self._slice_text(line, 3, 9)
         except Exception:
             pass
 
     def _apply_modifications(self) -> None:
         """应用比例修改"""
+        zone_code = self.modify_zone_code
         if self.pl_factor != 1.0:
             for bus in self.buses:
+                if zone_code and self.bus_zone_codes.get(bus.bus_i) != zone_code:
+                    continue
                 bus.Pd *= self.pl_factor
                 bus.Qd *= self.ql_factor
         if self.pg_factor != 1.0:
             for gen in self.generators:
+                if zone_code and self.bus_zone_codes.get(gen.bus) != zone_code:
+                    continue
                 gen.Pg *= self.pg_factor
 
         self.pl_factor = self.ql_factor = self.pg_factor = self.qg_factor = 1.0
+        self.modify_zone_code = None
+
+    @staticmethod
+    def _line_bytes(line: str, min_len: int = 0) -> bytes:
+        raw = line.rstrip('\n\r').encode('gbk', errors='replace')
+        if min_len and len(raw) < min_len:
+            raw = raw.ljust(min_len, b' ')
+        return raw
+
+    @classmethod
+    def _slice_text(cls, line: str, start: int, end: Optional[int] = None) -> str:
+        min_len = end if end is not None else 0
+        raw = cls._line_bytes(line, min_len=min_len)
+        chunk = raw[start:end] if end is not None else raw[start:]
+        return chunk.decode('gbk', errors='replace').strip()
 
     @staticmethod
     def _safe_float(line: str, start: int, end: int, default: float = 0.0) -> float:
         """安全提取浮点数"""
         try:
-            s = line[start:end].strip() if len(line) >= end else ""
+            raw = CardParser._line_bytes(line, min_len=end)
+            s = raw[start:end].decode('gbk', errors='replace').strip()
             return float(s) if s else default
         except (ValueError, TypeError):
             return default

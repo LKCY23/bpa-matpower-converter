@@ -97,7 +97,7 @@ class BPAReader:
                 continue
 
             # 处理中文节点名的对齐问题
-            processed_line = self._adjust_chinese_bus_name(original_line)
+            processed_line = original_line
 
             processed.append(processed_line)
 
@@ -118,6 +118,9 @@ class BPAReader:
         """
         if len(line) < 15:
             return line
+
+        if line[0] in ('L', 'T', 'E', 'R'):
+            return self._adjust_branch_line(line)
 
         # 检查是否是节点卡(B开头)
         if line[0] != 'B':
