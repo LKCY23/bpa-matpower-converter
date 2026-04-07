@@ -39,6 +39,7 @@ class MatpowerWriter:
             self._write_bus_data(f)
             self._write_gen_data(f)
             self._write_branch_data(f)
+            self._write_dcline_data(f)
 
             if include_bus_names and self.case.bus_names:
                 self._write_bus_names(f)
@@ -75,6 +76,31 @@ class MatpowerWriter:
                 f"{bus.Vm:.4f}\t{bus.Va:.4f}\t"
                 f"{bus.baseKV:.1f}\t{bus.zone}\t"
                 f"{bus.Vmax:.4f}\t{bus.Vmin:.4f};\n"
+            )
+            f.write(line)
+
+        f.write("];\n\n")
+
+    def _write_dcline_data(self, f) -> None:
+        """Write MATPOWER dcline data when available."""
+        if not getattr(self.case, 'dclines', None):
+            return
+
+        f.write("%% dc line data\n")
+        f.write("% Requires MATPOWER toggle_dcline(mpc, 'on') in MATLAB/Octave\n")
+        f.write("%\tfbus\ttbus\tstatus\tPf\tPt\tQf\tQt\tVf\tVt\tPmin\tPmax\tQminF\tQmaxF\tQminT\tQmaxT\tLoss0\tLoss1\n")
+        f.write("mpc.dcline = [\n")
+
+        for dcline in self.case.dclines:
+            line = (
+                f"\t{dcline.fbus}\t{dcline.tbus}\t{dcline.br_status}\t"
+                f"{self._format_power(dcline.Pf)}\t{self._format_power(dcline.Pt)}\t"
+                f"{self._format_power(dcline.Qf)}\t{self._format_power(dcline.Qt)}\t"
+                f"{dcline.Vf:.4f}\t{dcline.Vt:.4f}\t"
+                f"{self._format_power(dcline.Pmin)}\t{self._format_power(dcline.Pmax)}\t"
+                f"{self._format_power(dcline.QminF)}\t{self._format_power(dcline.QmaxF)}\t"
+                f"{self._format_power(dcline.QminT)}\t{self._format_power(dcline.QmaxT)}\t"
+                f"{self._format_power(dcline.Loss0)}\t{dcline.Loss1:.6f};\n"
             )
             f.write(line)
 
@@ -157,6 +183,8 @@ class MatpowerWriter:
         f.write(f"%   Total buses: {summary['bus_count']}\n")
         f.write(f"%   Total generators: {summary['gen_count']}\n")
         f.write(f"%   Total branches: {summary['branch_count']}\n")
+        if 'dcline_count' in summary:
+            f.write(f"%   Total dclines: {summary['dcline_count']}\n")
         f.write(f"%   Total load: {summary['total_load_MW']:.2f} MW, {summary['total_load_MVAr']:.2f} MVAr\n")
         f.write(f"%   Total generation: {summary['total_generation_MW']:.2f} MW\n")
 
