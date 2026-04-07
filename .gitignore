@@ -71,6 +71,7 @@ venv.bak/
 
 # Large data files
 data/2016fd.dat
+data/2016FD.pfo
 
 # Output files
 output/
@@ -96,3 +97,4 @@ Thumbs.db
 PSDEdit*/
 psap32/
 bpa_run/
+.worktrees/
