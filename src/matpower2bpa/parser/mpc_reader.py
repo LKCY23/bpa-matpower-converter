@@ -21,6 +21,7 @@ class MpcReader:
         self.bus: np.ndarray = None
         self.gen: np.ndarray = None
         self.branch: np.ndarray = None
+        self.dcline: np.ndarray = None
         self.bus_name: List[str] = []
         self.case_id: str = 'CASE'
         self.metadata: Dict = {}
@@ -56,6 +57,7 @@ class MpcReader:
         self.bus = self._parse_matrix(content, 'bus')
         self.gen = self._parse_matrix(content, 'gen')
         self.branch = self._parse_matrix(content, 'branch')
+        self.dcline = self._parse_matrix(content, 'dcline')
 
         # 提取节点名称（如果有）
         bus_name_match = re.search(r"mpc\.bus_name\s*=\s*\{([\s\S]*?)\};", content)
@@ -69,6 +71,7 @@ class MpcReader:
             'bus': self.bus,
             'gen': self.gen,
             'branch': self.branch,
+            'dcline': self.dcline,
             'bus_name': self.bus_name,
         }
 
