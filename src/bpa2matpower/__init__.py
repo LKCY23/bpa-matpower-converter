@@ -34,9 +34,11 @@ from .shunt_tuning import apply_bus_bs_offsets
 from .feasibility import (
     AuditEntry,
     FeasibilityAudit,
+    apply_ld_dcline_limits,
     backfill_from_solved_matpower_case,
     build_matpower_feasibility_case,
     fill_matpower_defaults,
+    resolve_near_zero_pv_pairs,
     write_feasibility_audit,
 )
 
@@ -53,7 +55,7 @@ __all__ = [
     # 校验
     "check_connectivity", "check_parameter_ranges", "apply_dc_ac_heuristic", "apply_matpower_dcline_heuristic", "apply_bd_converter_losses", "apply_bd_dcline_limits", "apply_line_plus_shunt_heuristic", "regularize_zero_impedance_branches", "enforce_single_ref", "build_matpower_ready_case",
     "collect_converter_transformers", "ConverterTransformerRecord", "converter_family", "apply_converter_transformer_tap_positions", "fold_station_link_buses", "apply_bus_bs_offsets",
-    "AuditEntry", "FeasibilityAudit", "backfill_from_solved_matpower_case", "build_matpower_feasibility_case", "fill_matpower_defaults", "write_feasibility_audit",
+    "AuditEntry", "FeasibilityAudit", "apply_ld_dcline_limits", "backfill_from_solved_matpower_case", "build_matpower_feasibility_case", "fill_matpower_defaults", "resolve_near_zero_pv_pairs", "write_feasibility_audit",
     # 报告
     "generate_report", "ConversionReport",
     # 批量处理
