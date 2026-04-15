@@ -197,10 +197,11 @@ class CardParser:
             if br.x < 0 and abs(br.ratio) > 0.001:
                 br.x = abs(br.x)
 
-            # 关键修复：ratio方向
-            # MATPOWER定义: ratio = V_from / V_to = V_fbus / V_tbus
-            # 必须根据fbus和tbus的实际电压来设置ratio
-            # ratio = fbus电压 / tbus电压 (不是简单的min/max)
+            # 关键修复：ratio处理
+            # MATPOWER的ratio字段是tap position，不是简单的电压比
+            # 如果ratio<1，会导致电压爆炸（如升压变压器）
+            # 正确做法：对于跨电压变压器，如果ratio计算值<1，设ratio=0
+            # MATPOWER会根据bus的baseKV自动处理电压等级差异
             if abs(br.ratio) > 0.001:
                 # 找到两个bus的电压
                 fbus = br.fbus
@@ -214,9 +215,14 @@ class CardParser:
                         tbus_kv = bus.baseKV
 
                 if fbus_kv and tbus_kv and abs(fbus_kv - tbus_kv) > 1:
-                    # 跨电压变压器，修正ratio为 fbus_kv / tbus_kv
-                    correct_ratio = fbus_kv / tbus_kv
-                    br.ratio = correct_ratio
+                    # 跨电压变压器
+                    voltage_ratio = fbus_kv / tbus_kv
+                    # 如果ratio<1（升压变压器），设为0避免电压爆炸
+                    # 如果ratio>1（降压变压器），保留原始ratio或修正
+                    if voltage_ratio < 1.0:
+                        br.ratio = 0.0  # 升压变压器，让MATPOWER自动处理
+                    else:
+                        br.ratio = voltage_ratio  # 降压变压器，ratio>1是正确的
 
         return mpc
 
@@ -484,8 +490,12 @@ class CardParser:
     def _normalize_bus_types(self) -> None:
         gen_buses = {gen.bus for gen in self.generators}
         for bus in self.buses:
+            # 如果是PV但没有发电机，降级为PQ
             if bus.type == 2 and bus.bus_i not in gen_buses:
                 bus.type = 1
+            # 如果有发电机但不是PV/REF，升级为PV
+            if bus.bus_i in gen_buses and bus.type == 1:
+                bus.type = 2
 
     @staticmethod
     def _parse_ascii_tail_bus(fragment: str) -> tuple[str, float]:
@@ -606,15 +616,17 @@ class CardParser:
             # 如果阻抗很小且电压等级不同，这可能是站连接，需要设置ratio
             ratio = 0.0
             if abs(base1 - base2) > 1.0:  # 不同电压等级
-                # MATPOWER ratio = V_from / V_to = base1 / base2
                 voltage_ratio = base1 / base2
 
-                # 如果阻抗很小（可能是站连接），设置ratio和最小阻抗
+                # 如果阻抗很小（可能是站连接），设置ratio
+                # 但如果voltage_ratio<1（升压），设ratio=0避免电压爆炸
                 if abs(x) < 0.1:
-                    ratio = voltage_ratio
-                    if abs(x) < 0.001:  # 只对真正接近零的阻抗设置最小值
+                    if voltage_ratio >= 1.0:
+                        ratio = voltage_ratio  # 降压变压器，ratio>1
+                    else:
+                        ratio = 0.0  # 升压变压器，让MATPOWER自动处理
+                    if abs(x) < 0.001:
                         x = 0.001  # 设置最小阻抗防止雅可比奇异
-                    # 标记为变压器类型（因为有变比）
                     branch_type = "T"
                 else:
                     branch_type = "L"
@@ -725,16 +737,18 @@ class CardParser:
 
             # 强制修正：如果电压等级不同，ratio必须反映电压比
             # 这是关键修复：当tap字段解析错误或为空时，强制使用电压等级比
-            # MATPOWER ratio = V_from / V_to = base1 / base2
+            # 但要注意：如果voltage_ratio<1（升压变压器），设ratio=0避免电压爆炸
             if abs(base1 - base2) > 1.0:  # 不同电压等级
-                voltage_ratio = base1 / base2  # ratio = fbus_kv / tbus_kv
+                voltage_ratio = base1 / base2
 
                 # 如果计算出的ratio接近1但电压不同，强制修正
                 if abs(ratio - 1.0) < 0.1 or ratio == 0.0:
-                    ratio = voltage_ratio
+                    if voltage_ratio >= 1.0:
+                        ratio = voltage_ratio  # 降压变压器，ratio>1
+                    else:
+                        ratio = 0.0  # 升压变压器，让MATPOWER自动处理
 
                 # 只对真正接近零的阻抗设置最小值
-                # T-card可能有合法的小阻抗(如0.00899)
                 if abs(x) < 0.001:
                     x = 0.001
 
