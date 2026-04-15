@@ -184,6 +184,40 @@ class CardParser:
         mpc.r_cards = list(self.r_cards)
         mpc.line_plus_cards = list(self.line_plus_cards)
         mpc.dc_bus_cards = list(self.dc_bus_cards)
+
+        # 关键修复：只对真正接近零的阻抗设置最小值
+        # T-card可能有合法的小阻抗(如0.00899)，不应被强制修改
+        # 只有阻抗接近零(x<0.001)的分支才需要处理
+        min_x = 0.001
+        for br in mpc.branches:
+            # 只对接近零的阻抗设置最小值
+            if abs(br.x) < min_x:
+                br.x = min_x
+            # 如果阻抗为负且ratio>0，取绝对值
+            if br.x < 0 and abs(br.ratio) > 0.001:
+                br.x = abs(br.x)
+
+            # 关键修复：ratio方向
+            # MATPOWER定义: ratio = V_from / V_to = V_fbus / V_tbus
+            # 必须根据fbus和tbus的实际电压来设置ratio
+            # ratio = fbus电压 / tbus电压 (不是简单的min/max)
+            if abs(br.ratio) > 0.001:
+                # 找到两个bus的电压
+                fbus = br.fbus
+                tbus = br.tbus
+                fbus_kv = None
+                tbus_kv = None
+                for bus in mpc.buses:
+                    if bus.bus_i == fbus:
+                        fbus_kv = bus.baseKV
+                    if bus.bus_i == tbus:
+                        tbus_kv = bus.baseKV
+
+                if fbus_kv and tbus_kv and abs(fbus_kv - tbus_kv) > 1:
+                    # 跨电压变压器，修正ratio为 fbus_kv / tbus_kv
+                    correct_ratio = fbus_kv / tbus_kv
+                    br.ratio = correct_ratio
+
         return mpc
 
     def _extract_bus_number(self, bus_name: str) -> Optional[int]:
@@ -568,6 +602,28 @@ class CardParser:
             # 支路标识
             circuit_id = self._slice_text(line, 31, 32)
 
+            # 关键修复：检测跨电压等级的线路
+            # 如果阻抗很小且电压等级不同，这可能是站连接，需要设置ratio
+            ratio = 0.0
+            if abs(base1 - base2) > 1.0:  # 不同电压等级
+                # MATPOWER ratio = V_from / V_to = base1 / base2
+                voltage_ratio = base1 / base2
+
+                # 如果阻抗很小（可能是站连接），设置ratio和最小阻抗
+                if abs(x) < 0.1:
+                    ratio = voltage_ratio
+                    if abs(x) < 0.001:  # 只对真正接近零的阻抗设置最小值
+                        x = 0.001  # 设置最小阻抗防止雅可比奇异
+                    # 标记为变压器类型（因为有变比）
+                    branch_type = "T"
+                else:
+                    branch_type = "L"
+            else:
+                # 同电压等级：只对真正接近零的阻抗设置最小值
+                if abs(x) < 0.001:
+                    x = 0.001
+                branch_type = "L"
+
             branch = Branch(
                 fbus=fbus,
                 tbus=tbus,
@@ -576,7 +632,8 @@ class CardParser:
                 b=b,
                 status=1,
                 name=f"{bus1_name}-{bus2_name}-{circuit_id}",
-                branch_type="L",
+                ratio=ratio,
+                branch_type=branch_type,
             )
             self.branches.append(branch)
             return branch
@@ -642,8 +699,10 @@ class CardParser:
             # 额定容量
             rate_a = self._safe_float(line, 33, 37, 0.0)
 
-            # 变比计算
+            # 变比计算 - 修正逻辑
             ratio = 0.0
+
+            # 首先尝试从tap字段读取
             if len(line) >= 72:
                 tap1 = self._safe_float(line, 62, 67, base1)
                 tap2 = self._safe_float(line, 67, 72, base2)
@@ -660,10 +719,28 @@ class CardParser:
                     tap1 = tap1 / 100.0
                 if abs(tap2) >= 1000:
                     tap2 = tap2 / 100.0
+
                 if base1 > 0 and base2 > 0 and tap1 > 0 and tap2 > 0:
                     ratio = (tap1 / base1) / (tap2 / base2)
-                    if abs(ratio - 1.0) < 0.001:
-                        ratio = 0.0
+
+            # 强制修正：如果电压等级不同，ratio必须反映电压比
+            # 这是关键修复：当tap字段解析错误或为空时，强制使用电压等级比
+            # MATPOWER ratio = V_from / V_to = base1 / base2
+            if abs(base1 - base2) > 1.0:  # 不同电压等级
+                voltage_ratio = base1 / base2  # ratio = fbus_kv / tbus_kv
+
+                # 如果计算出的ratio接近1但电压不同，强制修正
+                if abs(ratio - 1.0) < 0.1 or ratio == 0.0:
+                    ratio = voltage_ratio
+
+                # 只对真正接近零的阻抗设置最小值
+                # T-card可能有合法的小阻抗(如0.00899)
+                if abs(x) < 0.001:
+                    x = 0.001
+
+            # 如果ratio接近1且电压相同，清除ratio
+            if abs(base1 - base2) <= 1.0 and abs(ratio - 1.0) < 0.001:
+                ratio = 0.0
 
             branch = Branch(
                 fbus=fbus,
