@@ -340,17 +340,19 @@ def apply_line_plus_shunt_heuristic(case: MATPOWERCase, inductive: bool = True) 
     return patched
 
 
-def regularize_zero_impedance_branches(case: MATPOWERCase, x_pu: float = 1e-4) -> MATPOWERCase:
+def regularize_zero_impedance_branches(case: MATPOWERCase, x_pu: float = 0.01) -> MATPOWERCase:
     """
     Build a copy with zero-impedance branches regularized for MATPOWER.
 
+    提高阈值到x_pu=0.01以防止雅可比矩阵奇异。
     BPA data often uses ideal/switch-like AC links. MATPOWER-style Newton
     solvers are sensitive to exact zero impedance, so this helper converts
     r=x=0 branches to a tiny reactance.
     """
     patched = deepcopy(case)
     for branch in patched.branches:
-        if abs(branch.r) < 1e-12 and abs(branch.x) < 1e-12:
+        # 扩展条件：abs(branch.x) < x_pu时都设置最小值
+        if abs(branch.x) < x_pu:
             branch.x = x_pu
     patched.case_name = f"{patched.case_name}_reg" if patched.case_name else "reg"
     return patched
@@ -404,7 +406,7 @@ def build_matpower_ready_case(
     add_line_plus_shunts: bool = False,
     line_plus_inductive: bool = True,
     regularize_zero_branches: bool = True,
-    zero_branch_x_pu: float = 1e-4,
+    zero_branch_x_pu: float = 0.01,
     dcline_use_hlz_terminals: bool = False,
     apply_jzhz_combo: bool = False,
     enforce_single_ref_bus: bool = False,
