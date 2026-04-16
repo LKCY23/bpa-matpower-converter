@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import math
 from collections import defaultdict, deque
 from copy import deepcopy
 from dataclasses import dataclass, field
@@ -498,7 +499,7 @@ def fill_matpower_defaults(
             audit.add("gen", key, "Pmin", gen.Pmin, new_pmin, "Pmin above dispatched Pg")
             gen.Pmin = new_pmin
 
-    min_x_pu = 1e-4
+    min_x_pu = 0.01  # Match threshold with dc_heuristic.py
     min_r_pu = 1e-5
 
     for index, branch in enumerate(patched.branches, start=1):
@@ -507,12 +508,14 @@ def fill_matpower_defaults(
         if branch.r < 0:
             audit.add("branch", key, "r", branch.r, min_r_pu, "negative resistance not supported by MATPOWER")
             branch.r = min_r_pu
+        # Fix sign preservation for negative reactance
         if branch.x < 0:
-            audit.add("branch", key, "x", branch.x, min_x_pu, "negative reactance not supported by MATPOWER")
-            branch.x = min_x_pu
-        if branch.status != 0 and branch.r < min_r_pu and branch.x < min_x_pu:
+            audit.add("branch", key, "x", branch.x, abs(branch.x), "negative reactance - preserving sign")
+            branch.x = -min_x_pu  # Preserve capacitive sign
+        # Regularize zero-impedance branches with minimum threshold
+        if branch.status != 0 and branch.r < min_r_pu and abs(branch.x) < min_x_pu:
             audit.add("branch", key, "x", branch.x, min_x_pu, "zero-impedance branch regularized")
-            branch.x = min_x_pu
+            branch.x = math.copysign(min_x_pu, branch.x)  # Preserve sign
 
         if branch.rateA <= 0:
             audit.add("branch", key, "rateA", branch.rateA, default_branch_rate, "missing branch thermal limit")
