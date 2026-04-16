@@ -359,10 +359,30 @@ def regularize_zero_impedance_branches(case: MATPOWERCase, x_pu: float = 0.01) -
         raise ValueError("x_pu must be positive")
 
     patched = deepcopy(case)
+
+    # Build bus lookup dictionary for KV ratio calculation
+    bus_by_id = {bus.bus_i: bus for bus in patched.buses}
+
     for branch in patched.branches:
         # 对阻抗低于阈值的分支设置最小值，保留符号
         if abs(branch.x) < x_pu:
             branch.x = math.copysign(x_pu, branch.x)
+
+        # Handle extreme KV ratio branches
+        fbus = bus_by_id.get(branch.fbus)
+        tbus = bus_by_id.get(branch.tbus)
+
+        if fbus and tbus:
+            fkv = fbus.baseKV
+            tkv = tbus.baseKV
+
+            if fkv > 0 and tkv > 0:
+                kv_ratio = max(fkv, tkv) / min(fkv, tkv)
+
+                # Extreme KV ratio branches need higher impedance
+                if kv_ratio > 50 and abs(branch.x) < 0.1:
+                    # Set impedance proportional to KV ratio
+                    branch.x = math.copysign(max(0.1, kv_ratio / 100.0), branch.x)
 
     patched.case_name = f"{patched.case_name}_reg" if patched.case_name else "reg"
     return patched
