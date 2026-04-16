@@ -53,9 +53,20 @@ for i = 1:size(extreme_branches,1)
     kv_pair = sprintf('%.1fkV-%.1fkV', extreme_branches(i,4), extreme_branches(i,5));
     if ~ismember(kv_pair, unique_kv_pairs)
         unique_kv_pairs{end+1} = kv_pair;
-        count = sum(strcmp(unique_kv_pairs, kv_pair));
-        fprintf('  %s: %d branches\n', kv_pair, sum(strcmp(unique_kv_pairs, kv_pair)));
     end
+end
+
+% Count occurrences for each unique KV pair
+for k = 1:length(unique_kv_pairs)
+    kv_pair = unique_kv_pairs{k};
+    count = 0;
+    for i = 1:size(extreme_branches,1)
+        this_pair = sprintf('%.1fkV-%.1fkV', extreme_branches(i,4), extreme_branches(i,5));
+        if strcmp(this_pair, kv_pair)
+            count = count + 1;
+        end
+    end
+    fprintf('  %s: %d branches\n', kv_pair, count);
 end
 
 % Save to file for further analysis
