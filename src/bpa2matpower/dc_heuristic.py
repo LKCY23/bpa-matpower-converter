@@ -348,6 +348,9 @@ def regularize_zero_impedance_branches(case: MATPOWERCase, x_pu: float = 0.01) -
     MATPOWER Newton solvers are sensitive to exact zero impedance.
     This helper regularizes branches with reactance below x_pu threshold.
 
+    **Plan A parameter fix**: Heuristic numerical stability fix, not physically
+    accurate transformer modeling. Impedance changes may affect power flow accuracy.
+
     Args:
         case: MATPOWER case to modify
         x_pu: Minimum reactance threshold (must be positive)
@@ -364,11 +367,16 @@ def regularize_zero_impedance_branches(case: MATPOWERCase, x_pu: float = 0.01) -
     bus_by_id = {bus.bus_i: bus for bus in patched.buses}
 
     for branch in patched.branches:
+        # Stage 1: Threshold-based regularization
         # 对阻抗低于阈值的分支设置最小值，保留符号
         if abs(branch.x) < x_pu:
             branch.x = math.copysign(x_pu, branch.x)
 
-        # Handle extreme KV ratio branches
+        # Stage 2: Extreme KV ratio branch handling
+        # For branches connecting buses with extreme voltage ratio (>50)
+        # Apply higher impedance to prevent numerical instability
+        # Example: 230kV/1kV (ratio=230) → x=2.3 pu
+        # Note: This is a heuristic fix, values may exceed typical transformer impedances
         fbus = bus_by_id.get(branch.fbus)
         tbus = bus_by_id.get(branch.tbus)
 
@@ -379,9 +387,14 @@ def regularize_zero_impedance_branches(case: MATPOWERCase, x_pu: float = 0.01) -
             if fkv > 0 and tkv > 0:
                 kv_ratio = max(fkv, tkv) / min(fkv, tkv)
 
-                # Extreme KV ratio branches need higher impedance
+                # KV ratio > 50 corresponds to:
+                # - 500kV/10kV (large transformer)
+                # - 230kV/4.6kV or below (extreme voltage jump)
+                # - 115kV/1kV (unusual low voltage connection)
                 if kv_ratio > 50 and abs(branch.x) < 0.1:
                     # Set impedance proportional to KV ratio
+                    # Primarily designed for inductive branches (x>0)
+                    # Behavior for capacitive branches (x<0) is undefined
                     branch.x = math.copysign(max(0.1, kv_ratio / 100.0), branch.x)
 
     patched.case_name = f"{patched.case_name}_reg" if patched.case_name else "reg"
