@@ -51,7 +51,9 @@ class MpcReader:
         # 提取case名称（从函数名或CASEID）
         func_match = re.search(r'function\s+mpc\s*=\s*(\w+)', content)
         if func_match:
-            self.case_id = func_match.group(1).replace('case', '').upper()
+            case_id = func_match.group(1).replace('case', '').upper()
+            # Strip leading underscore from names like 'case_ACTIVSg70k'
+            self.case_id = case_id.lstrip('_')
 
         # 提取矩阵数据
         self.bus = self._parse_matrix(content, 'bus')
@@ -186,18 +188,46 @@ class MpcReader:
         result = {}
         for row in self.gen:
             bus_i = int(row[0])
-            result[bus_i] = {
-                'bus_i': bus_i,
-                'pg': row[1],
-                'qg': row[2],
-                'qmax': row[3],
-                'qmin': row[4],
-                'vg': row[5] if len(row) > 5 else 1.0,
-                'mbase': row[6] if len(row) > 6 else 100.0,
-                'status': int(row[7]) if len(row) > 7 else 1,
-                'pmax': row[8] if len(row) > 8 else 999.0,
-                'pmin': row[9] if len(row) > 9 else 0.0,
-            }
+            pg = row[1]
+            qg = row[2]
+            qmax = row[3] if len(row) > 3 else 9999.0
+            qmin = row[4] if len(row) > 4 else -9999.0
+            vg = row[5] if len(row) > 5 else 1.0
+            mbase = row[6] if len(row) > 6 else 100.0
+            status = int(row[7]) if len(row) > 7 else 1
+            pmax = row[8] if len(row) > 8 else 999.0
+            pmin = row[9] if len(row) > 9 else 0.0
+
+            if status <= 0:
+                continue
+
+            if bus_i in result:
+                prev = result[bus_i]
+                result[bus_i] = {
+                    'bus_i': bus_i,
+                    'pg': prev['pg'] + pg,
+                    'qg': prev['qg'] + qg,
+                    'qmax': prev['qmax'] + qmax,
+                    'qmin': prev['qmin'] + qmin,
+                    'vg': prev['vg'] if prev['pmax'] >= pmax else vg,
+                    'mbase': prev['mbase'],
+                    'status': 1,
+                    'pmax': prev['pmax'] + pmax,
+                    'pmin': prev['pmin'] + pmin,
+                }
+            else:
+                result[bus_i] = {
+                    'bus_i': bus_i,
+                    'pg': pg,
+                    'qg': qg,
+                    'qmax': qmax,
+                    'qmin': qmin,
+                    'vg': vg,
+                    'mbase': mbase,
+                    'status': 1,
+                    'pmax': pmax,
+                    'pmin': pmin,
+                }
         return result
 
     def get_branch_data(self) -> List[dict]:

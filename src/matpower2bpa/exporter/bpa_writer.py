@@ -17,28 +17,14 @@ class BpaWriter:
     """
 
     def __init__(self, encoding: str = 'utf-8'):
-        """初始化
-
-        Args:
-            encoding: 输出文件编码，默认utf-8
-        """
         self.encoding = encoding
 
     def write(self, case: BpaCase, filepath: str):
-        """写入BPA格式文件
-
-        Args:
-            case: BPA算例对象
-            filepath: 输出文件路径
-        """
-        # 确保目录存在
         os.makedirs(os.path.dirname(filepath) if os.path.dirname(filepath) else '.', exist_ok=True)
 
         with open(filepath, 'w', encoding=self.encoding, newline='') as f:
-            # 写入文件头
             self._write_header(f, case)
 
-            # 写入节点数据
             f.write('.节点数据\n')
             for bus in case.buses:
                 f.write(self._format_bus_card(bus))
@@ -46,59 +32,77 @@ class BpaWriter:
 
             f.write('\n')
 
-            # 写入支路数据
             f.write('.支路数据\n')
-            for branch in case.branches:
+            # BPA requires branches sorted by (from_bus, to_bus) for contiguity
+            sorted_branches = sorted(case.branches, key=lambda b: (b.from_bus, b.to_bus))
+            circuit = {}
+            seen = set()
+            for branch in sorted_branches:
+                # Dedup: skip identical branches (same buses + same r/x/b)
+                dedup_key = (branch.from_bus, branch.to_bus, round(branch.r, 5),
+                             round(branch.x, 5), round(branch.b, 5))
+                if dedup_key in seen:
+                    continue
+                seen.add(dedup_key)
+
+                key = tuple(sorted((branch.from_bus, branch.to_bus)))
+                ckt = circuit.get(key, 0)
+                circuit[key] = ckt + 1
                 if branch.is_transformer:
-                    f.write(self._format_transformer_card(branch))
+                    f.write(self._format_transformer_card(branch, str(ckt) if ckt < 10 else chr(ord('A') + ckt - 10)))
                 else:
-                    f.write(self._format_line_card(branch))
+                    f.write(self._format_line_card(branch, str(ckt) if ckt < 10 else chr(ord('A') + ckt - 10)))
                 f.write('\n')
 
-            # 写入文件尾
-            f.write('\n(END)\n')
+            f.write('\n/SOLUTION\\\n')
+            f.write('>LIMITS,DEL_ANG=999,DEL_VOLT=999<\n')
+            f.write('>SOL_ITER,DECOUPLED=2,CURRENT=100,NEWTON=0<\n')
+            f.write('>AI_CONTROL=CON<\n')
+            f.write('>LTC=ON<\n')
+            f.write('(END)\n')
 
     def _write_header(self, f, case: BpaCase):
-        """写入文件头"""
+        """PSD-BPA 6.006 header format."""
         f.write(f'(POWERFLOW,CASEID={case.case_id},PROJECT={case.project})\n')
-        f.write(f'/MVA_BASE={case.base_mva}\\\n')
-        f.write('/RPT_SORT=ZONE\\\n')
+        f.write(f'/MVA_BASE={case.base_mva:.1f}\\\n')
         f.write(f'/NEW_BASE,FILE={case.case_id}.BSE\\\n')
+        f.write(f'/PF_MAP,FILE={case.case_id}.MAP\\\n')
+        f.write('/RPT_SORT=ZONE\\\n')
+        f.write('/P_OUTPUT_LIST,FULL\\\n')
+        f.write('/P_ANALYSIS_RPT,LEVEL=4,FULL\\\n')
+        f.write('/LINE_LOSS\\\n')
+        f.write('/TRANSFORMER_LOSS\\\n')
+        f.write('/OVERLOAD_RPT,TX=50.0,LINE=50.0\\\n')
         f.write('\n')
 
     def _format_bus_card(self, bus: BpaBus) -> str:
-        """格式化节点卡
+        """PSD-BPA 6.006 节点卡 - 手册4.3.1标准80列固定格式
 
-        BPA节点卡格式（严格固定位置）：
-        索引 0-5:   卡类型+空格（如 "BQ    "）
-        索引 6-13:  节点名（8字符）
-        索引 14-17: 电压等级+小数点（右对齐4字符，如"  6."或" 66."或"132."）
-        索引 18-19: 分区（2字符）
-        索引 20+:   有功负荷Pd（紧跟分区，无空格）
-
-        原始BPA示例：
-        BS    BUS1    132.01                  300.     150. -40. 1.05
-        BQ    BUS2    132.0121.7 12.7         60. 40.  50.  -40. 1045
-        B     BUS3    132.012.4  1.2
-
-        关键点：
-        - 电压等级字段（索引14-17）占4字符，包含小数点
-        - 分区字段（索引18-19）占2字符
-        - Pd从索引20开始，与分区无分隔
+        Col 1:   'B'
+        Col 2:   子型: ' '=PQ, 'Q'=PV(Q限), 'S'=Vθ(Slack), 'L'=BL(改进牛顿临时Vθ)
+        Col 3:   修改码(留空)
+        Col 4-6: 所有者(留空)
+        Col 7-14:  节点名 A8 左对齐
+        Col 15-18: 基准电压 F4.0
+        Col 19-20: 分区 A2
+        Col 21-25: Pd F5.0 MW
+        Col 26-30: Qd F5.0 MVAr
+        Col 31-34: Gs F4.0 MW
+        Col 35-38: Bs F4.0 MVAr
+        Col 39-42: Pmax F4.0 MW (仅BQ/BS, ≤9999)
+        Col 43-47: Pgen F5.0 MW (仅BQ/BS, ≤99999)
+        Col 48-52: Qmax F5.0 MVAr (仅BQ/BS)
+        Col 53-57: Qmin F5.0 MVAr (仅BQ/BS; B卡必填0)
+        Col 58-61: Vset/Vmax F4.3 pu (BS/BQ=Vset, B=Vmax)
+        Col 62-65: Vmin/Angle F4.3/F4.1 (BS=相角°, B/BQ=Vmin)
+        Col 66-80: 留空
         """
         import re
 
-        # 处理节点名
+        # --- 节点头: name(7-14) + kV(15-18) + zone(19-20), 紧密拼接 ---
         original_name = bus.name.strip() if bus.name else ""
-
-        # 检查节点名是否已包含电压等级（如"多伦变 115"或"BUS1 132"）
-        # 关键：只有当数字前有空格分隔时，才认为是电压等级
-        # 例如："多伦变 115" -> name="多伦变", kv=115
-        # 而 "BJZ500" -> name="BJZ500", 不提取电压
         name_only = original_name
         extracted_kv = None
-
-        # 匹配节点名末尾的数字，前面必须有空格分隔
         kv_match = re.search(r'\s+(\d{2,4})\s*$', original_name)
         if kv_match:
             name_only = original_name[:kv_match.start()].strip()
@@ -107,150 +111,267 @@ class BpaWriter:
             except ValueError:
                 pass
 
-        # 节点名必须是8字符
-        name = f"{name_only:<8s}"[:8]
+        name = f"{name_only[:8]:<8s}"  # A8, 左对齐, 不足8字符右侧空格补
 
-        # 使用提取的电压等级或原始值
-        # 处理电压等级：保留小数部分（如38.5kV）
-        kv_val = extracted_kv if extracted_kv is not None else (bus.base_kv if hasattr(bus, 'base_kv') else bus.baseKV)
-
-        # 判断是否需要保留小数（电压不是整数的情况，如38.5kV）
-        if kv_val != int(kv_val):
-            # 保留1位小数，格式如"38.5"或" 6.6"
-            kv_field = f"{kv_val:5.1f}"[-4:]  # 取最后4字符，如"38.5"或" 6.6"
+        kv_val = extracted_kv if extracted_kv is not None else (
+            bus.base_kv if hasattr(bus, 'base_kv') else bus.baseKV)
+        rounded_1dp = round(kv_val * 10) / 10
+        int_kv = int(round(rounded_1dp))
+        if abs(rounded_1dp - int_kv) < 0.05:
+            kv_str = f"{int_kv}."
         else:
-            # 整数电压，格式如"  6."或" 66."或"132."
-            kv_int_val = int(kv_val)
-            kv_field = f"{kv_int_val:>3d}."  # 如"  6.", " 66.", "132."
+            kv_str = f"{rounded_1dp:.1f}"
+        kv_str = kv_str.rjust(4)[:4]  # F4.0, 右对齐
 
-        # 分区（索引18-19，2字符）
-        zone_str = f"{bus.zone}"
+        raw_zone = f"{bus.zone}"
+        zone_str = "XX" if (raw_zone and (raw_zone[0].isdigit() or raw_zone[-1].isdigit())) else raw_zone[:2]
+        zone_str = f"{zone_str:<2s}"[:2]
 
-        # 格式化Pd/Qd，紧凑格式
-        def format_load_compact(val):
-            """紧凑格式：无前导空格，正数直接写，负数带负号"""
-            if val == 0:
-                return ""
-            elif val < 0:
-                return f"{val:.1f}"
-            else:
-                return f"{val:.1f}"
+        header = f"{name}{kv_str}{zone_str}"  # col 7-20
 
-        pd_str = format_load_compact(bus.pd)
-        qd_str = format_load_compact(bus.qd)
-
+        # --- 子型 (col 2) ---
         if bus.bus_type == 'BS':
-            # 平衡节点卡 - 需要发电机参数
-            pg_str = format_load_compact(bus.pg) if bus.pg != 0 else ""
-            pmax_str = format_load_compact(bus.pmax) if bus.pmax != 9999 else ""
-            qmax_str = format_load_compact(bus.qmax) if bus.qmax != 9999 else ""
-            qmin_str = format_load_compact(bus.qmin) if bus.qmin != -9999 else ""
-            # BS卡格式：节点标识 + 分区 + 空格 + 负荷 + 发电机参数 + 电压设定
-            return (f'BS    {name}{kv_field}{zone_str} {pd_str} {qd_str}                  '
-                    f'{pmax_str} {pg_str}  {qmax_str} {qmin_str} {bus.vset:5.2f}  ')
-
+            subtype = 'S'
         elif bus.bus_type == 'BQ':
-            # PV节点卡 - 需要发电机参数
-            pg_str = format_load_compact(bus.pg) if bus.pg != 0 else ""
-            pmax_str = format_load_compact(bus.pmax) if bus.pmax != 9999 else ""
-            qmax_str = format_load_compact(bus.qmax) if bus.qmax != 9999 else ""
-            qmin_str = format_load_compact(bus.qmin) if bus.qmin != -9999 else ""
-            # BQ卡格式：节点标识 + 分区 + 空格 + 负荷 + 发电机参数
-            return (f'BQ    {name}{kv_field}{zone_str} {pd_str} {qd_str}          '
-                    f'{pmax_str} {pg_str}  {qmax_str} {qmin_str} {bus.vset:5.2f}    ')
-
+            subtype = 'Q'
+        elif bus.bus_type == 'BL':
+            subtype = 'L'
         else:
-            # PQ节点卡 (B卡) - 只有负荷
-            # 格式：节点标识 + 分区 + 空格 + 负荷
-            return (f'B     {name}{kv_field}{zone_str} {pd_str} {qd_str}                              ')
+            subtype = ' '
 
-    def _format_line_card(self, branch: BpaBranch) -> str:
-        """格式化线路卡 (L卡)
+        # --- 辅助格式化函数 ---
+        def f50(val, w=5):
+            """F5.0: 右对齐, 无小数点, 四舍五入, 最大99999"""
+            v = max(0, min(int(round(val)), 10**w - 1))
+            s = str(v)
+            return s.rjust(w)
 
-        BPA L卡格式（紧凑格式，无R/X标记）：
-        L <送端节点名> <送端电压> <受端节点名> <受端电压> <回路号> <R> <X> <B>
+        def f40(val):
+            """F4.0: 右对齐, 无小数点, 四舍五入, 最大9999"""
+            v = max(0, min(int(round(val)), 9999))
+            return str(v).rjust(4)
 
-        原始BPA示例：
-        L     BUS1    132. BUS2    132.1     2.0384 .115        .0132
-        L     BUS1    132. BUS2    132.2     2.0384 .115        .0132
+        def f43(val):
+            """F4.3: 4字符, 隐式小数点, 右对齐. 例: 1.009→1009, 0.950→0950"""
+            v = max(0.0, min(float(val), 9.999))
+            n = int(round(v * 1000))
+            return str(n).rjust(4)[:4]
+
+        def f41_angle(val):
+            """F4.1: 4字符, 隐式小数点, 右对齐. 用于BS相角. 例: 0.0→   0, -5.0→ -50"""
+            n = int(round(float(val) * 10))
+            return str(n).rjust(4)[:4]
+
+        # --- 公共值 ---
+        pd = bus.pd if bus.pd else 0
+        qd = bus.qd if bus.qd else 0
+        gs = bus.gs if bus.gs else 0
+        bs = bus.bs if bus.bs else 0
+
+        if bus.bus_type == 'B':
+            # --- B 卡 (PQ) ---
+            data = (f"{f50(pd)}{f50(qd)}"         # col 21-30
+                    f"{f40(gs)}{f40(bs)}"          # col 31-38
+                    f"{' ' * 14}"                  # col 39-52: 无发电机数据
+                    f"{'    0'}"                   # col 53-57: Qmin=0 (B卡必须填0)
+                    f"{f43(1.05)}"                 # col 58-61: Vmax
+                    f"{f43(0.95)}"                 # col 62-65: Vmin
+                    f"{' ' * 15}")                 # col 66-80
+
+        elif bus.bus_type == 'BS':
+            # --- BS 卡 (Vθ 平衡节点) ---
+            pmax = min(round(bus.pmax) if bus.pmax else 0, 9999)
+            pg   = max(0, min(round(bus.pg) if bus.pg else 0, 99999))
+            qmax = max(0, min(round(bus.qmax) if bus.qmax else 9999, 99999))
+            qmin = max(-9999, min(round(bus.qmin) if bus.qmin else -9999, 99999))
+            # 允许负Qmin
+            qmin_str = str(int(qmin)).rjust(5)
+            vset = float(bus.vset) if bus.vset else 1.0
+            data = (f"{' ' * 18}"                  # col 21-38: 无负荷
+                    f"{f40(pmax)}{f50(pg)}"        # col 39-47
+                    f"{f50(qmax)}{qmin_str}"       # col 48-57
+                    f"{f43(vset)}"                 # col 58-61: Vset
+                    f"{f41_angle(0.0)}"             # col 62-65: 相角=0°
+                    f"{' ' * 15}")                 # col 66-80
+
+        else:  # BQ or BL
+            # --- BQ 卡 (PV, Q限制) / BL 卡 (改进牛顿临时Vθ→BQ) ---
+            pmax = min(round(bus.pmax) if bus.pmax else 0, 9999)
+            pg   = max(0, min(round(bus.pg) if bus.pg else 0, 99999))
+            qmax = max(0, min(round(bus.qmax) if bus.qmax else 9999, 99999))
+            qmin = max(-9999, min(round(bus.qmin) if bus.qmin else -9999, 99999))
+            qmin_str = str(int(qmin)).rjust(5)
+            vset = float(bus.vset) if bus.vset else 1.0
+            data = (f"{f50(pd)}{f50(qd)}"          # col 21-30
+                    f"{f40(gs)}{f40(bs)}"          # col 31-38
+                    f"{f40(pmax)}{f50(pg)}"        # col 39-47
+                    f"{f50(qmax)}{qmin_str}"       # col 48-57
+                    f"{f43(vset)}"                 # col 58-61: Vset
+                    f"{f43(0.95)}"                 # col 62-65: Vmin
+                    f"{' ' * 15}")                 # col 66-80
+
+        # col1='B', col2=subtype, col3-6=空白
+        return f"B{subtype}    {header}{data}"
+
+    def _format_line_card(self, branch: BpaBranch, ckt: str = "0") -> str:
+        """PSD-BPA 6.006 L卡 - 手册4.4.1标准80列格式
+
+        Col 1: 'L', Col 2: ' ', Col 3: 修改码(空), Col 4-6: 所有者(空)
+        Col 7-14:  name1 A8, Col 15-18: kV1 F4.0
+        Col 19:    测点标记(空=程序判断)
+        Col 20-27: name2 A8, Col 28-31: kV2 F4.0
+        Col 32:    回路号 A1
+        Col 33:    空, Col 34-37: 额定电流 F4.0(空), Col 38: 并联数 I1(空)
+        Col 39-44: R F6.5, Col 45-50: X F6.5
+        Col 51-56: G/2 F6.5, Col 57-62: B/2 F6.5
+        Col 63-80: 长度/说明/日期(空)
         """
         import re
 
-        # BPA存储B/2，MATPOWER存储全线B
         b_half = branch.b / 2.0
 
-        # 获取电压等级（兼容不同属性名）
         from_kv_val = branch.from_kv if hasattr(branch, 'from_kv') else branch.from_kv
         to_kv_val = branch.to_kv if hasattr(branch, 'to_kv') else branch.to_kv
 
-        # 处理节点名（可能包含电压等级）
         def extract_name_and_kv(name, default_kv):
-            """从节点名中提取名称和电压等级"""
             name = name.strip() if name else ""
             kv_match = re.search(r'\s+(\d{1,4})\s*$', name)
             if kv_match:
                 name_only = name[:kv_match.start()].strip()
-                kv = int(kv_match.group(1))
+                kv = float(kv_match.group(1))
                 return name_only, kv
-            return name, int(default_kv)
+            return name, float(default_kv)
 
         from_name, from_kv = extract_name_and_kv(branch.from_bus, from_kv_val)
         to_name, to_kv = extract_name_and_kv(branch.to_bus, to_kv_val)
 
-        # 节点名必须是8字符
         from_bus = f"{from_name:<8s}"[:8]
         to_bus = f"{to_name:<8s}"[:8]
 
-        # 电压格式化为整数加点
-        from_kv_str = f"{from_kv}."
-        to_kv_str = f"{to_kv}."
+        def fmt_kv(kv: float) -> str:
+            kv_rounded = round(kv * 10) / 10
+            int_kv = int(kv_rounded)
+            if abs(kv_rounded - int_kv) < 0.05:
+                return f"{int_kv}.".rjust(4)[:4]
+            else:
+                return f"{kv_rounded:.1f}".rjust(4)[:4]
 
-        # R和X格式：BPA用较紧凑的格式，如" .0384"或"2.0384"
-        # B值存储B/2
-        return f'L     {from_bus}{from_kv_str:<4s} {to_bus}{to_kv_str:<4s}0    {branch.r:8.4f}{branch.x:8.4f}        {b_half:8.4f}'
+        from_kv_str = fmt_kv(from_kv_val)
+        to_kv_str = fmt_kv(to_kv_val)
 
-    def _format_transformer_card(self, branch: BpaBranch) -> str:
-        """格式化变压器卡 (T卡)
+        def fmt_f65(value: float) -> str:
+            """F6.5: 6字符, 显式小数点. 负值取绝对值(BPA不支持负号)."""
+            v = abs(value)
+            s = f"{v:.5f}"
+            if len(s) > 6 and s.startswith("0."):
+                s = s[1:]
+            if len(s) > 6:
+                s = f"{v:.4f}"
+                if s.startswith("0."):
+                    s = s[1:]
+            if len(s) > 6:
+                s = f"{v:.3f}"
+                if s.startswith("0."):
+                    s = s[1:]
+            return s.rjust(6)
 
-        BPA T卡格式与L卡类似，但有额外的变比信息
+        r_str = fmt_f65(branch.r)
+        x_str = fmt_f65(branch.x)
+        b_str = fmt_f65(b_half)
+        g_fill = " " * 6   # G/2(51-56), next: B/2(57-62)
+
+        # col 1-6: 'L     '
+        # col 7-18: name1 + kV1
+        # col 19: 测点标记(空)
+        # col 20-31: name2 + kV2
+        # col 32: 回路号
+        # col 33-38: 额定/并联(空)
+        # col 39-62: R, X, G/2, B/2
+        return (f'L     {from_bus}{from_kv_str} '
+                f'{to_bus}{to_kv_str}{ckt}'
+                f'      {r_str}{x_str}{g_fill}{b_str}')
+
+    def _format_transformer_card(self, branch: BpaBranch, ckt: str = "0") -> str:
+        """PSD-BPA 6.006 T卡 - 手册4.4.6标准80列格式
+
+        Col 1: 'T', Col 2: 子型(空=变压器,P=移相器), Col 3: 修改码(空), Col 4-6: 所有者(空)
+        Col 7-14:  name1 A8, Col 15-18: kV1 F4.0
+        Col 19:    测点标记(空)
+        Col 20-27: name2 A8, Col 28-31: kV2 F4.0
+        Col 32:    回路号 A1
+        Col 33:    空, Col 34-37: 额定容量 F4.0(空), Col 38: 并联台数 I1(空)
+        Col 39-44: R F6.5, Col 45-50: X F6.5
+        Col 51-56: G F6.5, Col 57-62: B F6.5
+        Col 63-67: Tap1 F5.2 kV, Col 68-72: Tap2 F5.2 kV
+        Col 73-80: 空/日期
         """
         import re
 
-        # 获取电压等级（兼容不同属性名）
         from_kv_val = branch.from_kv if hasattr(branch, 'from_kv') else branch.from_kv
         to_kv_val = branch.to_kv if hasattr(branch, 'to_kv') else branch.to_kv
 
-        # 处理节点名（可能包含电压等级）
         def extract_name_and_kv(name, default_kv):
-            """从节点名中提取名称和电压等级"""
             name = name.strip() if name else ""
             kv_match = re.search(r'\s+(\d{1,4})\s*$', name)
             if kv_match:
                 name_only = name[:kv_match.start()].strip()
-                kv = int(kv_match.group(1))
+                kv = float(kv_match.group(1))
                 return name_only, kv
-            return name, int(default_kv)
+            return name, float(default_kv)
 
         from_name, from_kv = extract_name_and_kv(branch.from_bus, from_kv_val)
         to_name, to_kv = extract_name_and_kv(branch.to_bus, to_kv_val)
 
-        # 节点名必须是8字符
         from_bus = f"{from_name:<8s}"[:8]
         to_bus = f"{to_name:<8s}"[:8]
 
-        from_kv_str = f"{from_kv}."
-        to_kv_str = f"{to_kv}."
+        def fmt_kv(kv: float) -> str:
+            kv_rounded = round(kv * 10) / 10
+            int_kv = int(kv_rounded)
+            if abs(kv_rounded - int_kv) < 0.05:
+                return f"{int_kv}.".rjust(4)[:4]
+            else:
+                return f"{kv_rounded:.1f}".rjust(4)[:4]
 
-        return f'T     {from_bus}{from_kv_str:<4s} {to_bus}{to_kv_str:<4s}0    {branch.r:8.4f}{branch.x:8.4f}        {from_kv:5.0f}. {to_kv:5.0f}.'
+        from_kv_str = fmt_kv(from_kv_val)
+        to_kv_str = fmt_kv(to_kv_val)
+
+        def fmt_f65(value: float) -> str:
+            """F6.5: 6字符, 显式小数点. 负值取绝对值."""
+            v = abs(value)
+            s = f"{v:.5f}"
+            if len(s) > 6 and s.startswith("0."):
+                s = s[1:]
+            if len(s) > 6:
+                s = f"{v:.4f}"
+                if s.startswith("0."):
+                    s = s[1:]
+            if len(s) > 6:
+                s = f"{v:.3f}"
+                if s.startswith("0."):
+                    s = s[1:]
+            return s.rjust(6)
+
+        def fmt_f52(value: float) -> str:
+            """F5.2: 5字符, 显式小数点. 用于分接头kV值."""
+            s = f"{value:.1f}"
+            if len(s) > 5:
+                s = f"{int(round(value))}."
+            return s.rjust(5)
+
+        r_str = fmt_f65(branch.r)
+        x_str = fmt_f65(branch.x)
+        gb_str = " " * 12  # G(51-56), B(57-62) blank
+        # T卡分接头: Tap1 = tap_ratio * kV1, Tap2 = kV2 (假设tap在1侧)
+        tap_ratio = branch.tap if hasattr(branch, 'tap') and branch.tap else 1.0
+        tap1 = fmt_f52(tap_ratio * from_kv_val)
+        tap2 = fmt_f52(to_kv_val)
+
+        return (f'T     {from_bus}{from_kv_str} '
+                f'{to_bus}{to_kv_str}{ckt}'
+                f'      {r_str}{x_str}{gb_str}{tap1}{tap2}')
 
 
 def write_bpa(case: BpaCase, filepath: str, encoding: str = 'utf-8'):
-    """写入BPA格式文件的便捷函数
-
-    Args:
-        case: BPA算例对象
-        filepath: 输出文件路径
-        encoding: 文件编码
-    """
     writer = BpaWriter(encoding=encoding)
     writer.write(case, filepath)

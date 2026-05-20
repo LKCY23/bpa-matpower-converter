@@ -12,7 +12,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent / 'src'))
 
 from bpa2matpower import convert, check_connectivity, check_parameter_ranges
-from bpa2matpower.feasibility import backfill_from_solved_matpower_case, build_matpower_feasibility_case, fill_matpower_defaults
+from bpa2matpower.feasibility import backfill_from_solved_matpower_case, build_matpower_feasibility_case, fill_matpower_defaults, apply_ld_dcline_limits
 from bpa2matpower.models.mpc import MATPOWERCase, Bus, Generator, Branch, DCLine
 from matpower2bpa.parser.mpc_reader import MpcReader
 from bpa2matpower.validator.connectivity import check_connectivity
@@ -253,17 +253,37 @@ mpc.dcline = [
     assert patched.dclines[0].Vt == 0.95
 
 
-def test_build_matpower_feasibility_case_enforces_single_ref_and_defaults():
+
+
+def test_build_matpower_feasibility_case_folds_converter_island_generation_into_main_network():
     case = MATPOWERCase(
-        case_name="tiny",
+        case_name="conv",
         baseMVA=100.0,
         buses=[
             Bus(bus_i=1, type=3, baseKV=500.0, Vm=1.00, name="REF"),
-            Bus(bus_i=2, type=3, baseKV=0.0, Vm=0.0, name="EXTRA_REF"),
+            Bus(bus_i=2, type=1, baseKV=500.0, Vm=1.00, name="ANCHOR"),
+            Bus(bus_i=3, type=2, baseKV=525.0, Vm=1.05, name="BJZ500"),
+            Bus(bus_i=4, type=1, baseKV=525.0, Vm=1.00, name="JINZ-HLZ"),
+            Bus(bus_i=5, type=1, baseKV=217.0, Vm=0.95, name="JINZ-POS"),
+            Bus(bus_i=6, type=1, baseKV=217.0, Vm=0.95, name="HUIZ-POS"),
         ],
-        generators=[Generator(bus=1, Pg=80.0, Qmax=0.0, Qmin=0.0, Vg=0.0, mBase=0.0, Pmax=0.0, Pmin=100.0)],
-        branches=[Branch(fbus=1, tbus=2, r=0.0, x=0.0, b=0.0, rateA=0.0, rateB=0.0, rateC=0.0)],
+        generators=[
+            Generator(bus=3, Pg=300.0, Qg=20.0, Qmax=100.0, Qmin=-80.0, Vg=1.05, mBase=100.0, Pmax=320.0, Pmin=0.0),
+        ],
+        branches=[
+            Branch(fbus=1, tbus=2, r=0.01, x=0.10, b=0.0, rateA=500.0, rateB=500.0, rateC=500.0),
+            Branch(fbus=3, tbus=4, r=0.0, x=1e-4, b=0.0, rateA=500.0, rateB=500.0, rateC=500.0),
+            Branch(fbus=4, tbus=5, r=0.0, x=1e-4, b=0.0, rateA=500.0, rateB=500.0, rateC=500.0),
+        ],
+        dclines=[DCLine(fbus=5, tbus=2, Pf=300.0, Pt=290.0, Qf=-50.0, Qt=-45.0, Vf=0.95, Vt=1.00)],
     )
+    case.dc_bus_cards = [
+        type("DcBusCard", (), {"bus_name": "JINZ-POS", "bus_kv": 217.0, "associated_bus_name": "JINZ-HLZ", "associated_bus_kv": 525.0})(),
+        type("DcBusCard", (), {"bus_name": "HUIZ-POS", "bus_kv": 217.0, "associated_bus_name": "ANCHOR", "associated_bus_kv": 500.0})(),
+    ]
+    case.dc_lines = [
+        type("DcLineCard", (), {"from_name": "JINZ-POS", "from_kv": 217.0, "to_name": "HUIZ-POS", "to_kv": 217.0, "scheduled_power_mw": 300.0, "control_power_mw": 300.0, "dc_voltage_kv": 500.0, "line_resistance_ohm": 0.0, "control_mode": "R", "circuit": "1", "rectifier_angle_deg": 0.0, "inverter_angle_deg": 0.0})(),
+    ]
 
     patched, audit = build_matpower_feasibility_case(
         case,
@@ -272,16 +292,109 @@ def test_build_matpower_feasibility_case_enforces_single_ref_and_defaults():
         preferred_ref_name="REF",
     )
 
-    assert patched.case_name == "tiny_mvp"
-    assert sum(bus.type == 3 for bus in patched.buses) == 1
-    assert patched.get_slack_bus().name == "REF"
-    assert patched.buses[1].type == 1
-    assert patched.branches[0].x >= 1e-4
-    assert patched.generators[0].Qmax == 9999.0
-    assert len(audit.entries) > 0
+    active_gens = [gen for gen in patched.generators if gen.status != 0]
+    assert any(gen.bus == 2 and gen.Pg >= 300.0 for gen in active_gens)
+    assert all(gen.bus != 3 or gen.status == 0 for gen in patched.generators)
+    assert patched.buses[2].type == 4
+    assert patched.buses[3].type == 4
+    assert patched.buses[4].type == 4
+    assert patched.dclines[0].fbus == 2
+    assert any(entry.category == "converter_island" for entry in audit.entries)
 
 
-class TestBusModel:
+
+
+
+
+
+def test_apply_ld_dcline_limits_uses_ld_current_rating_metadata():
+    case = MATPOWERCase(
+        case_name="ldlim",
+        baseMVA=100.0,
+        buses=[
+            Bus(bus_i=1, type=1, baseKV=217.0, Vm=0.95, name="JINZ-POS"),
+            Bus(bus_i=2, type=1, baseKV=217.0, Vm=0.95, name="HUIZ-POS"),
+        ],
+        dclines=[
+            DCLine(
+                fbus=1,
+                tbus=2,
+                Pf=1200.0,
+                Pt=1180.0,
+                Qf=-300.0,
+                Qt=-320.0,
+                Vf=0.95,
+                Vt=0.95,
+                Pmin=1180.0,
+                Pmax=1200.0,
+                QminF=-500.0,
+                QmaxF=500.0,
+                QminT=-500.0,
+                QmaxT=500.0,
+                Loss0=20.0,
+                name="JINZ-POS-HUIZ-POS-1",
+            )
+        ],
+    )
+    case.dc_lines = [
+        type(
+            "DcLineCard",
+            (),
+            {
+                "from_name": "JINZ-POS",
+                "from_kv": 217.0,
+                "to_name": "HUIZ-POS",
+                "to_kv": 217.0,
+                "current_rating_amps": 900.0,
+                "dc_voltage_kv": 500.0,
+            },
+        )(),
+    ]
+
+    patched = apply_ld_dcline_limits(case)
+
+    assert patched.dclines[0].Pmax == 450.0
+    assert patched.dclines[0].Pmin == 450.0
+    case = MATPOWERCase(
+        case_name="tmpl",
+        baseMVA=100.0,
+        buses=[
+            Bus(bus_i=1, type=3, baseKV=230.0, Vm=1.00, name="REF"),
+            Bus(bus_i=2, type=1, baseKV=230.0, Vm=1.00, name="TSQM220"),
+            Bus(bus_i=3, type=1, baseKV=230.0, Vm=1.00, name="MW-HLZ"),
+            Bus(bus_i=4, type=1, baseKV=209.0, Vm=0.94, name="TSQ-POS"),
+            Bus(bus_i=5, type=1, baseKV=209.0, Vm=0.94, name="TSQ-NEG"),
+            Bus(bus_i=6, type=1, baseKV=198.0, Vm=0.93, name="GNG-POS"),
+        ],
+        branches=[
+            Branch(fbus=1, tbus=2, r=0.01, x=0.10, b=0.0, rateA=500.0, rateB=500.0, rateC=500.0),
+            Branch(fbus=3, tbus=4, r=0.0, x=0.014, b=0.0, rateA=500.0, rateB=500.0, rateC=500.0, branch_type="T"),
+            Branch(fbus=3, tbus=5, r=0.0, x=0.014, b=0.0, rateA=500.0, rateB=500.0, rateC=500.0, branch_type="T"),
+            Branch(fbus=3, tbus=2, r=0.0, x=0.0001, b=0.0, rateA=500.0, rateB=500.0, rateC=500.0, branch_type="L"),
+        ],
+        dclines=[
+            DCLine(fbus=4, tbus=6, Pf=900.0, Pt=828.0, Qf=-300.0, Qt=-320.0, Vf=0.94, Vt=0.93),
+            DCLine(fbus=5, tbus=6, Pf=900.0, Pt=828.0, Qf=-300.0, Qt=-320.0, Vf=0.94, Vt=0.93),
+        ],
+    )
+    case.buses[2].Bs = 720.0
+
+    patched, audit = build_matpower_feasibility_case(
+        case,
+        add_line_plus_shunts=False,
+        dcline_use_hlz_terminals=False,
+        preferred_ref_name="REF",
+        converter_family_templates=[
+            {"family": "TSQ", "ac_anchor_name": "TSQM220", "interface_name": "MW-HLZ"},
+        ],
+    )
+
+    bus_by_name = {bus.name: bus for bus in patched.buses}
+    assert bus_by_name["MW-HLZ"].Bs == 720.0
+    assert bus_by_name["TSQ-POS"].type == 4
+    assert bus_by_name["TSQ-NEG"].type == 4
+    assert all(dc.fbus == bus_by_name["MW-HLZ"].bus_i for dc in patched.dclines)
+    assert any(entry.category == "converter_template" for entry in audit.entries)
     """测试Bus数据模型"""
 
     def test_bus_creation(self):

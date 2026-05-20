@@ -71,15 +71,52 @@ def _convert_from_reader(reader: MpcReader) -> BpaCase:
         branches=[],
     )
 
-    # 转换节点
+    # 转换节点 (V7: BL策略 + 最优乘子组合)
+    # BL节点: 每个area选最大Pmax发电机作为BL(改进牛顿临时Vθ)
+    area_best_gen = {}
     for bus_i, data in bus_data.items():
-        # 确定节点类型
+        if bus_i in gen_data and data['type'] != 4:
+            gen = gen_data[bus_i]
+            area = data['area']
+            if area not in area_best_gen or gen['pmax'] > area_best_gen[area][1]:
+                area_best_gen[area] = (bus_i, gen['pmax'])
+
+    slack_bus_i = None
+    for bus_i, data in bus_data.items():
+        if data['type'] == 3:
+            slack_bus_i = bus_i
+            break
+    slack_area = bus_data[slack_bus_i]['area']
+
+    bl_buses = set()
+    for area, (bus_i, pmax) in area_best_gen.items():
+        if area != slack_area and bus_i != slack_bus_i:
+            bl_buses.add(bus_i)
+
+    first_slack = True
+    for bus_i, data in bus_data.items():
         if bus_i in gen_data:
             gen = gen_data[bus_i]
             if data['type'] == 3:  # Slack
-                bus_type = 'BS'
-            else:  # PV
+                if first_slack:
+                    bus_type = 'BS'
+                    first_slack = False
+                else:
+                    bus_type = 'BQ'
+            elif bus_i in bl_buses:
+                bus_type = 'BL'
+                # BL节点在改进牛顿阶段需要上调空间,Pmax >= Pg * 1.1
+                if gen['pmax'] < gen['pg'] * 1.1:
+                    gen['pmax'] = gen['pg'] * 1.1
+            else:
                 bus_type = 'BQ'
+                # 放宽Qmax: 确保无功裕度 >= Pmax * 0.4
+                qmax_floor = gen['pmax'] * 0.4
+                if gen['qmax'] < qmax_floor:
+                    gen['qmax'] = qmax_floor
+                qmin_floor = -gen['pmax'] * 0.4
+                if gen['qmin'] > qmin_floor:
+                    gen['qmin'] = qmin_floor
 
             bus = BpaBus(
                 name=_generate_bus_name(bus_i, reader.bus_name),
@@ -157,25 +194,25 @@ def _convert_from_reader(reader: MpcReader) -> BpaCase:
 
 
 def _generate_bus_name(bus_i: int, bus_names: list = None) -> str:
-    """生成BPA节点名
+    """生成BPA节点名（PSD-BPA 6.006 格式）
 
-    Args:
-        bus_i: 节点编号
-        bus_names: 可选的节点名称列表
+    BPA 6.006格式中节点名(A8, 列7-14)紧跟电压等级(F4.0, 列15-18)。
+    如果节点名正好8字符，会与KV字段粘连无法解析。
+
+    命名规则（确保 ≤7 字符，留至少1字符空格分隔KV）:
+    - 1~9999:      BUS0001 ~ BUS9999  (7字符)
+    - 10000~69999: B10000 ~ B69999     (6字符)
+    - 70000+:      B070000 ~ B999999   (7字符)
 
     Returns:
-        8字符节点名
+        ≤7字符节点名
     """
-    if bus_names and bus_i <= len(bus_names):
-        name = bus_names[bus_i - 1]
-        # 截断或填充到8字符
-        if len(name) > 8:
-            return name[:8]
-        return name.ljust(8)
-
-    # 默认格式: BUS后跟节点编号，适应任意编号范围
-    # 例如: BUS0001, BUS1234, BUS9533
-    return f'BUS{bus_i:04d}'[:8]
+    if bus_i <= 9999:
+        return f'BUS{bus_i:04d}'       # BUS0001 = 7 chars
+    elif bus_i <= 99999:
+        return f'B{bus_i:05d}'         # B28494 = 6 chars
+    else:
+        return f'B{bus_i:06d}'[:7]     # B100000 = 7 chars
 
 
 def _is_transformer(tap: float, from_kv: float, to_kv: float) -> bool:

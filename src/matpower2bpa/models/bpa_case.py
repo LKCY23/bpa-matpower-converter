@@ -81,7 +81,7 @@ class BpaCase:
 
     def summary(self) -> str:
         """返回算例摘要信息"""
-        n_gen = sum(1 for b in self.buses if b.bus_type in ('BQ', 'BS', 'BE', 'BG'))
+        n_gen = sum(1 for b in self.buses if b.bus_type in ('BQ', 'BS', 'BE', 'BG', 'BL'))
         n_load = sum(1 for b in self.buses if b.pd > 0 or b.qd > 0)
         n_transformer = sum(1 for br in self.branches if br.is_transformer)
         n_line = len(self.branches) - n_transformer

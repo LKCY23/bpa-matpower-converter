@@ -372,7 +372,17 @@ def regularize_zero_impedance_branches(case: MATPOWERCase, x_pu: float = 0.01) -
         if abs(branch.x) < x_pu:
             branch.x = math.copysign(x_pu, branch.x)
 
-        # Stage 2: Extreme KV ratio branch handling
+        # Stage 2: Negative impedance handling
+        # 对所有负阻抗分支（串联电容补偿），强制取绝对值
+        # 将电容性改为电感性，防止雅可比矩阵数值不稳定
+        # 这是heuristic fix，物理意义可能改变（电容->电感）
+        if branch.x < 0:
+            branch.x = abs(branch.x)
+            # 对于极小负阻抗，设置最小阈值
+            if branch.x < x_pu:
+                branch.x = x_pu
+
+        # Stage 3: Extreme KV ratio branch handling
         # For branches connecting buses with extreme voltage ratio (>50)
         # Apply higher impedance to prevent numerical instability
         # Example: 230kV/1kV (ratio=230) → x=2.3 pu
@@ -393,9 +403,8 @@ def regularize_zero_impedance_branches(case: MATPOWERCase, x_pu: float = 0.01) -
                 # - 115kV/1kV (unusual low voltage connection)
                 if kv_ratio > 50 and abs(branch.x) < 0.1:
                     # Set impedance proportional to KV ratio
-                    # Primarily designed for inductive branches (x>0)
-                    # Behavior for capacitive branches (x<0) is undefined
-                    branch.x = math.copysign(max(0.1, kv_ratio / 100.0), branch.x)
+                    # Applied after negative impedance fix, so branch.x is now positive
+                    branch.x = max(0.1, kv_ratio / 100.0)
 
     patched.case_name = f"{patched.case_name}_reg" if patched.case_name else "reg"
     return patched

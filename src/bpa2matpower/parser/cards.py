@@ -197,11 +197,11 @@ class CardParser:
             if br.x < 0 and abs(br.ratio) > 0.001:
                 br.x = abs(br.x)
 
-            # 关键修复：ratio处理
-            # MATPOWER的ratio字段是tap position，不是简单的电压比
-            # 如果ratio<1，会导致电压爆炸（如升压变压器）
-            # 正确做法：对于跨电压变压器，如果ratio计算值<1，设ratio=0
-            # MATPOWER会根据bus的baseKV自动处理电压等级差异
+            # 关键修复：MATPOWER ratio模型
+            # MATPOWER的ratio是tap微调位置（接近1.0），不是电压比！
+            # 电压等级转换由bus的baseKV差异自动处理
+            # 错误示例：ratio=0.12导致电压爆炸到4206kV
+            # 正确做法：跨电压变压器ratio=0，让baseKV处理电压等级
             if abs(br.ratio) > 0.001:
                 # 找到两个bus的电压
                 fbus = br.fbus
@@ -215,14 +215,8 @@ class CardParser:
                         tbus_kv = bus.baseKV
 
                 if fbus_kv and tbus_kv and abs(fbus_kv - tbus_kv) > 1:
-                    # 跨电压变压器
-                    voltage_ratio = fbus_kv / tbus_kv
-                    # 如果ratio<1（升压变压器），设为0避免电压爆炸
-                    # 如果ratio>1（降压变压器），保留原始ratio或修正
-                    if voltage_ratio < 1.0:
-                        br.ratio = 0.0  # 升压变压器，让MATPOWER自动处理
-                    else:
-                        br.ratio = voltage_ratio  # 降压变压器，ratio>1是正确的
+                    # 跨电压变压器 - ratio设为0，让MATPOWER用baseKV处理
+                    br.ratio = 0.0
 
         return mpc
 
@@ -323,6 +317,37 @@ class CardParser:
 
             # 电压等级 (15-18)
             base_kv = self._safe_float(line, 14, 18, 110.0)
+
+            # BPA编号前缀纠正：某些节点使用编号前缀格式（如"1230."表示"1号230kV节点")
+            # 如果base_kv异常高压（>1000kV），检查并纠正编号前缀
+            if base_kv > 1000.0:
+                raw_kv_text = line[14:18] if len(line) >= 18 else ''
+                raw_kv_text = raw_kv_text.strip()
+
+                # 检查第一位是否为数字（编号前缀1-9）
+                if raw_kv_text and raw_kv_text[0] in '123456789':
+                    # 提取编号前缀
+                    prefix = raw_kv_text[0]
+
+                    # 剩余部分作为真实电压等级
+                    real_kv_text = raw_kv_text[1:]
+
+                    # 尝试解析剩余部分
+                    if real_kv_text:
+                        try:
+                            # 处理小数点开头的情况（如".5" → 0.5）
+                            if real_kv_text.startswith('.'):
+                                real_kv_text = '0' + real_kv_text
+                            real_kv = float(real_kv_text)
+
+                            # 真实电压应在合理范围内（0-1000kV）
+                            if 0 < real_kv <= 1000:
+                                # 记录纠正
+                                # print(f"警告：节点 {bus_name} 检测到编号前缀 '{prefix}'，baseKV从{base_kv}kV修正为{real_kv}kV")
+                                base_kv = real_kv
+                        except ValueError:
+                            # 剩余部分无法解析，保持default 110.0
+                            pass
 
             # 尝试从节点名提取原始节点编号
             bus_num = self._extract_bus_number(bus_name)
@@ -456,8 +481,14 @@ class CardParser:
 
             pd = self._safe_float(line, 20, 25, 0.0)
             qd = self._safe_float(line, 25, 30, 0.0)
-            gs = self._safe_float(line, 30, 34, 0.0)
-            bs = self._safe_float(line, 34, 38, 0.0)
+
+            # BPA节点卡位置30-38不是Gs/Bs，而是area或其他字段
+            # MATPOWER中Gs/Bs（电导/电纳）应该设为0（除非有明确的shunt数据）
+            gs = 0.0
+            bs = 0.0
+
+            # area字段从位置34-38解析（整数）
+            area = int(self._safe_float(line, 34, 38, 1.0))
 
             # 创建节点
             bus = Bus(
@@ -612,26 +643,20 @@ class CardParser:
             # 支路标识
             circuit_id = self._slice_text(line, 31, 32)
 
-            # 关键修复：检测跨电压等级的线路
-            # 如果阻抗很小且电压等级不同，这可能是站连接，需要设置ratio
+            # 关键修复：MATPOWER ratio是tap微调，不是电压比
+            # 跨电压等级由baseKV处理，ratio必须设为0
             ratio = 0.0
             if abs(base1 - base2) > 1.0:  # 不同电压等级
-                voltage_ratio = base1 / base2
-
-                # 如果阻抗很小（可能是站连接），设置ratio
-                # 但如果voltage_ratio<1（升压），设ratio=0避免电压爆炸
+                # 跨电压线路 - ratio=0，让MATPOWER用baseKV处理
                 if abs(x) < 0.1:
-                    if voltage_ratio >= 1.0:
-                        ratio = voltage_ratio  # 降压变压器，ratio>1
-                    else:
-                        ratio = 0.0  # 升压变压器，让MATPOWER自动处理
+                    ratio = 0.0
                     if abs(x) < 0.001:
-                        x = 0.001  # 设置最小阻抗防止雅可比奇异
+                        x = 0.001  # 最小阻抗防止雅可比奇异
                     branch_type = "T"
                 else:
                     branch_type = "L"
             else:
-                # 同电压等级：只对真正接近零的阻抗设置最小值
+                # 同电压等级：设置最小阻抗
                 if abs(x) < 0.001:
                     x = 0.001
                 branch_type = "L"
@@ -735,18 +760,12 @@ class CardParser:
                 if base1 > 0 and base2 > 0 and tap1 > 0 and tap2 > 0:
                     ratio = (tap1 / base1) / (tap2 / base2)
 
-            # 强制修正：如果电压等级不同，ratio必须反映电压比
-            # 这是关键修复：当tap字段解析错误或为空时，强制使用电压等级比
-            # 但要注意：如果voltage_ratio<1（升压变压器），设ratio=0避免电压爆炸
+            # 关键修复：MATPOWER ratio是tap微调，不是电压比
+            # 跨电压等级由baseKV处理，ratio必须设为0
             if abs(base1 - base2) > 1.0:  # 不同电压等级
-                voltage_ratio = base1 / base2
-
-                # 如果计算出的ratio接近1但电压不同，强制修正
-                if abs(ratio - 1.0) < 0.1 or ratio == 0.0:
-                    if voltage_ratio >= 1.0:
-                        ratio = voltage_ratio  # 降压变压器，ratio>1
-                    else:
-                        ratio = 0.0  # 升压变压器，让MATPOWER自动处理
+                # 跨电压变压器 - ratio=0，让MATPOWER用baseKV处理
+                # 这与IEEE300等标准案例的做法一致
+                ratio = 0.0
 
                 # 只对真正接近零的阻抗设置最小值
                 if abs(x) < 0.001:
